@@ -42,7 +42,11 @@ unclassified tasks makes the per-class breakdown in `aet metrics` and
      above. For `security_review` and `docs_sync`, a missing key is treated as
      `required` (fail-safe — the stage runs). For `verify`, a missing key
      defaults to `critical-only` derived from `work_class` (runs for critical,
-     skipped for normal/trivial/unclassified without needing a reason).
+     skipped for normal/trivial/unclassified without needing a reason). Plans
+     introducing a new frontend route or top-level page must declare
+     `verify: required` (with optional `verify_reason`), or `verify: skipped`
+     paired with a mandatory `verify_reason` when unattended worktrees cannot
+     boot a dev stack.
      `required` and `skipped` are the *only* accepted values — a conditional
      or hedged value such as `conditional` fails `aet plan validate`. If a
      stage's need depends on the outcome of the work, declare `required` and
@@ -76,7 +80,12 @@ If a task exceeds two or more of the skill-level checks (> 600 expected diff lin
 
 ### Renderer / UI Tasks (if applicable)
 
-- [ ] Create/update renderer component(s)
+- **Reference Parity:** `[sibling-page-1, sibling-page-2]` (or `none — <reason>` for greenfield first-page apps)
+- **UI Primitives to Reuse:** `[PrimitiveA, PrimitiveB]` — also cite these primitives directly in the Task List and Acceptance Criteria (or `none — no shared UI library`)
+- **Design Reference Scope (if multi-milestone):** In scope: `[milestone/section]`; Deferred: `[later milestones]`
+- **Frontend Route Verification:** Set `verify: required` in frontmatter for new frontend routes or top-level pages (or `verify: skipped` + `verify_reason` if unattended worktrees cannot boot a dev stack)
+
+- [ ] Create/update renderer component(s) using the named shared UI primitives
 - [ ] Add/update CSS styles for all custom `className` values
 - [ ] Verify no unstyled `className` references remain
 

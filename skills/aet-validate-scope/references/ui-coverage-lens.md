@@ -43,15 +43,16 @@ For each category, ask the question against the source document. Rate the answer
 
 ### 3. Component Library Alignment
 
-**Question:** Does the plan state which design system or component library the UI builds on?
+**Question:** Does the plan state which design system or component library the UI builds on, name sibling reference pages, and cite reusable primitives in its Task List and Acceptance Criteria?
 
 **What to look for:**
 
 - Named library or internal design system
-- Reusable components or design tokens referenced
+- Reusable components or design tokens referenced directly in the Task List and Acceptance Criteria (`UI Primitives to Reuse`), or explicit `none — no shared UI library` when none exists
+- `Reference Parity`: 1–2 existing shipped sibling pages whose shell, header, spacing, and density the new view must match (cross-reference **Information Architecture / Navigation** for shell/route parity), or explicit `Reference Parity: none — <reason>` for greenfield first-page apps
 - Storybook, Figma library, or component catalog linkage
 
-**Red flags:** "consistent UI", "use components", or "standard design" without naming the source.
+**Red flags:** "consistent UI", "use components", or "standard design" without naming the source; primitives mentioned only in prose without appearing in Task List/Acceptance Criteria; no `Reference Parity` sibling named (and no `none — <reason>` escape hatch). Rate missing `Reference Parity` or primitive-level Acceptance Criteria (without a greenfield escape hatch) as `FAIL` with severity `blocking`.
 
 ### 4. Form Validation & Error States
 
@@ -89,6 +90,7 @@ For each category, ask the question against the source document. Rate the answer
 - User flow or journey description
 - Page hierarchy or sitemap reference
 - Deep linking and URL/routing strategy
+- Shell/route parity with sibling pages (cross-reference **Component Library Alignment** `Reference Parity`)
 
 **Red flags:** "intuitive navigation", "easy to find", or "clear hierarchy" without describing the structure or mechanism.
 
@@ -105,6 +107,17 @@ For each category, ask the question against the source document. Rate the answer
 - Content standards or tone-and-voice reference
 
 **Red flags:** "good copy", "user-friendly text", or "clear messaging" without examples or guidelines.
+
+### 8. Prototype Scope & Visual Verification
+
+**Question:** Does the plan scope multi-milestone `Design Reference` prototypes and declare `verify: required` for new frontend routes or top-level pages?
+
+**What to look for:**
+
+- Explicit in-scope vs. deferred milestone or section scoping whenever a linked `Design Reference` prototype spans multiple milestones
+- `verify: required` in plan frontmatter (with optional `verify_reason`) whenever introducing a new frontend route or top-level page, or explicit `verify: skipped` paired with a mandatory `verify_reason` if unattended worktrees cannot boot a dev stack
+
+**Red flags:** Linking a multi-milestone prototype without stating which sections/milestones are in scope vs. deferred; introducing a new frontend route or top-level page without `verify: required` (or `verify: skipped` + `verify_reason`). Rate missing milestone scoping or missing route verification declaration as `FAIL` with severity `blocking`.
 
 ## Rating Scale
 

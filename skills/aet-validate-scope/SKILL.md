@@ -78,7 +78,7 @@ If the plan or PRD describes any user-facing interface, apply the UI Coverage Le
 
 1. Check whether the plan explicitly marks the feature as "no UI" (API-only, CLI-only, pure backend). If so, skip this lens.
 2. Follow the procedure in [references/ui-coverage-lens.md](references/ui-coverage-lens.md)
-3. For each of the seven categories (Accessibility, Responsive Design, Component Library Alignment, Form Validation & Error States, Motion & Animation, Information Architecture / Navigation, Content Strategy), rate `PASS`, `FAIL`, or `UNKNOWN` and assign severity `blocking` or `warning`
+3. For each of the eight categories (Accessibility, Responsive Design, Component Library Alignment, Form Validation & Error States, Motion & Animation, Information Architecture / Navigation, Content Strategy, Prototype Scope & Visual Verification), rate `PASS`, `FAIL`, or `UNKNOWN` and assign severity `blocking` or `warning`. Missing `Reference Parity` (without a `none — <reason>` greenfield escape hatch), missing primitive-level Acceptance Criteria (without `none — no shared UI library`), unscoped multi-milestone `Design Reference` prototypes, and missing `verify: required` (or `verify: skipped` + `verify_reason`) on new frontend routes/top-level pages must be rated `FAIL` with severity `blocking`.
 4. Present findings as a concise per-category list with specific quotes from the source document
 5. **Gate:** If any category is rated `blocking`, stop validation and surface the gaps. Do not advance the stage until blocking gaps are addressed or explicitly accepted.
 

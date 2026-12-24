@@ -168,7 +168,7 @@ Break the PRD into vertically-sliced, independently implementable tickets.
      - Risk override: regardless of size, use `standard` or `full` when the change touches authentication/authorization, data models or persisted state, public/internal API contracts, dependencies/frameworks/infrastructure, or security-sensitive surfaces (secrets, trust boundaries, injection paths).
      - `minimal` runs all skilled stages in one session; `standard` uses the default stage groups; `full` uses one session per stage.
 
-8. **Set gate routing keys deliberately.** `security_review`, `docs_sync`, and `verify` route the aet-cso, aet-sync-docs, and aet-verify stages at plan time, so the engine never judges at run time. Default `security_review` and `docs_sync` to `required`. `verify` defaults to `critical-only` derived from `work_class` (runs for `critical` plans, skipped for `normal` and `trivial` without needing a reason). Set `skipped` explicitly only when the gate is unnecessary for the plan, and always pair a skip with a one-line reason (`<key>_reason`) recording why — intake rejects an explicit `skipped` key without its reason, and an omitted key falls back to the stage's default (`required` for CSO/sync-docs, `critical-only` for verify).
+8. **Set gate routing keys deliberately.** `security_review`, `docs_sync`, and `verify` route the aet-cso, aet-sync-docs, and aet-verify stages at plan time, so the engine never judges at run time. Default `security_review` and `docs_sync` to `required`. `verify` defaults to `critical-only` derived from `work_class` (runs for `critical` plans, skipped for `normal` and `trivial` without needing a reason). Plans introducing a new frontend route or top-level page must declare `verify: required` (with optional `verify_reason`), or `verify: skipped` paired with a mandatory `verify_reason` if unattended worktrees cannot boot a dev stack. Set `skipped` explicitly only when the gate is unnecessary for the plan, and always pair a skip with a one-line reason (`<key>_reason`) recording why — intake rejects an explicit `skipped` key without its reason, and an omitted key falls back to the stage's default (`required` for CSO/sync-docs, `critical-only` for verify).
 
 9. **Queue handoff.** After all plan files are written, do not add them to the sprint automatically. Plans are the durable source of truth; mid-sprint tasks are stored on the open-work board. `aet sprint add` now accepts untracked `docs/plans/active/*.md` files and queues them without publishing (plan durability is deferred to the PR). Instruct the user to add plans explicitly with `aet sprint add`. Do not write queue files directly from this skill.
 
@@ -255,8 +255,13 @@ If the ticket is a dependency or framework upgrade, follow
 4. **Validation strategy gate.** The self-validation strategy must list, for each new source file or module introduced by the plan, at least one specifically named test that will cover it. A strategy that only says "add tests" or "write tests for new behavior" without naming what is tested is flagged as incomplete and must be revised before the plan is saved as `plan-draft`.
    - Distinguish test types: **unit tests** (single layer), **integration tests** (cross-layer within backend or frontend), and **API boundary tests** (frontend ↔ backend contract for vertical slices that introduce both sides).
    - _Cross-Cutting Completeness framing:_ When a plan introduces new source files, verify each has a named test in the validation strategy.
-5. **Apply task size guardrails** to the task list. Evaluate each task against the full guardrail model (≤ 1 human-day; ≤ 600 expected diff lines; ≤ 2 implementation subsystems; ~60k-token context budget). Auto-split tasks that trip two or more signals into subtasks with explicit dependencies. Mark `⚠️ ATOMIC OVERSIZED` if unsplittable.
-6. **Self-consistency lint.** Before saving the plan, run these checks on the produced plan.md. Print the result for each check as `PASS`, `WARN`, or `FAIL`.
+5. **UI Parity contract (when touching frontend pages/views).** Extend `### Renderer / UI Tasks (if applicable)` in the plan template and ensure the plan declares:
+   - **Reference Parity:** 1–2 existing shipped sibling pages whose shell, header, spacing, and density the new view must match — or `Reference Parity: none — <reason>` for greenfield first-page apps.
+   - **UI Primitives to Reuse:** Specific shared UI primitives/components listed directly inside the Task List and Acceptance Criteria (not only in prose), or `none — no shared UI library` when none exists.
+   - **Design Reference Milestone Scope:** Whenever a linked `Design Reference` prototype spans multiple milestones, explicitly state which sections/milestones are in scope vs. deferred.
+   - **Frontend Route Verification:** Set `verify: required` in frontmatter whenever introducing a new frontend route or top-level page (`verify_reason` optional), or `verify: skipped` with a mandatory `verify_reason` if unattended worktrees cannot boot a dev stack.
+6. **Apply task size guardrails** to the task list. Evaluate each task against the full guardrail model (≤ 1 human-day; ≤ 600 expected diff lines; ≤ 2 implementation subsystems; ~60k-token context budget). Auto-split tasks that trip two or more signals into subtasks with explicit dependencies. Mark `⚠️ ATOMIC OVERSIZED` if unsplittable.
+7. **Self-consistency lint.** Before saving the plan, run these checks on the produced plan.md. Print the result for each check as `PASS`, `WARN`, or `FAIL`.
 
    - **Check 1 — Prose constraints in code blocks:** Scan the plan for constraints, requirements, or business rules stated in prose (outside code blocks). Verify each one is represented inside a code block, task list item, or explicit file edit. If a prose constraint has no corresponding code artifact, flag it.
    - **Check 2 — Files assigned to tasks:** Extract every file path from the "Files to create and modify" section. Verify each path appears in at least one task. Unassigned files are a `FAIL`.
@@ -265,7 +270,7 @@ If the ticket is a dependency or framework upgrade, follow
 
    **Gate:** Any `FAIL` → stop and print the inconsistency. Do not advance to `plan-draft` until resolved. Any `WARN` → print the warning and continue.
 
-7. Ask the user to review and iterate. This is the last chance to steer before implementation.
+8. Ask the user to review and iterate. This is the last chance to steer before implementation.
 
 **Context discipline:**
 

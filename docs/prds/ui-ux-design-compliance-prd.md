@@ -108,5 +108,5 @@ Unattended `aet-drive` runs can ship new frontend pages that pass all unit tests
 
 ---
 
-*Stage: scope-validated*
-*Next step: `aet sprint add <plan>` then `/aet-drive` (or `aet run-one <id>`)*
+*Stage: synced*
+*Next step: run `aet-ship`*

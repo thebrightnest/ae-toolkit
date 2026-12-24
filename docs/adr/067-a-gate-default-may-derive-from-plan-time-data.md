@@ -88,3 +88,26 @@ plan-time judgment.**
    closed two-value vocabulary covers the requirements, and general expression
    evaluation reintroduces complexity and runtime variability that ADR-020
    specifically avoids.
+
+## Amendment: New Frontend Routes & `fast`-Tier Trade-Off
+
+**Added (2026-12-23):** Implements R-7a of the UI/UX Design Compliance PRD
+(`docs/prds/ui-ux-design-compliance-prd.md`).
+
+1. **New frontend routes on `normal` plans declare `verify: required`.** While
+   `software.json` retains `gate_default: "critical-only"` for `verify`, plans
+   that introduce a new frontend route or top-level page on `work_class: normal`
+   are expected to set `verify: required` in frontmatter (with an optional
+   `verify_reason` note), or `verify: skipped` paired with a mandatory
+   `verify_reason` if unattended worktrees cannot boot a dev stack. This uses
+   the explicit-override path in Decision item 3 without adding a new
+   frontmatter key or file-extension heuristics in `aet plan validate`.
+2. **Explicit `fast`-tier session-group trade-off.** `src/aet/workflows/software.json`
+   keeps `["reviewed", "secure", "synced"]` as a single session group routed to
+   the `fast` model tier for `normal` work (`routing.by_work_class.normal`).
+   Promoting `synced` to `frontier` or splitting the session group would add
+   session startup and frontier-model cost to every verified `normal` task;
+   instead, `aet-verify` compensates with structured checklist criteria and
+   headless DOM/computed-style checks alongside screenshots. Operators who want
+   `frontier` verification for a specific task can select `pipeline: full` or
+   override routing.
