@@ -1,6 +1,6 @@
 ---
 name: aet-verify
-description: Conditional live verification with three modes — foundation smoke checks, feature evidence capture, and bug reproduction. Use when the work class is critical, when shipping auth/data/API changes, or when a bug report needs a verified reproduction. Triggers on requests like "verify this," "run smoke tests," "capture evidence," "reproduce this bug," or before merging critical work.
+description: Conditional live verification with three modes — foundation smoke checks, feature evidence capture, and bug reproduction. Use when verify is required (including normal tasks introducing new frontend routes/pages), when the work class is critical, when shipping auth/data/API changes, or when a bug report needs a verified reproduction. Triggers on requests like "verify this," "run smoke tests," "capture evidence," "reproduce this bug," or before merging verified work.
 ---
 
 # aet-verify
@@ -10,9 +10,9 @@ Live verification that captures observed evidence of behavior in the running sys
 ## When to Use
 
 - **Foundation mode** — at the start of a session, before critical work, or when the substrate feels unstable
-- **Feature mode** — after implementing a critical task, before review; exercise the changed flow and capture proof it works
+- **Feature mode** — when `verify: required` is declared (including `work_class: normal` tasks introducing new frontend routes/pages) or `work_class` is `critical`; exercise the changed flow and capture proof it works before shipping
 - **Reproduction mode** — when investigating a bug report; reproduce the issue and capture steps + evidence
-- Skip entirely for trivial and normal work-class tasks
+- Skip feature mode when `verify: skipped` is declared or for trivial/normal tasks without `verify: required`
 
 ## Context
 
@@ -71,9 +71,9 @@ Exercise the changed flow in the running system and capture observed evidence.
 
 **When to run:**
 
-- After implementing a critical work-class task
-- Before `aet-review` or `aet-ship`
-- Only for critical work; normal and trivial tasks skip this step
+- Whenever `verify: required` is declared (including `work_class: normal` tasks introducing new frontend routes/pages) or `work_class` is `critical`
+- In `software.json`, after `aet-review`, `aet-cso`, and `aet-sync-docs` (stage `synced`), before `aet-ship`
+- Skip when `verify: skipped` is declared or for trivial and normal tasks without `verify: required`
 
 **Procedure:**
 
@@ -86,7 +86,7 @@ Exercise the changed flow in the running system and capture observed evidence.
 2. Choose the verification tool based on project type and availability:
 
    - **API / backend change** — `curl` or HTTP client; capture response body and status code
-   - **Web UI change** — headless browser (Playwright preferred) or manual screenshot
+   - **Web UI change** — headless browser (Playwright preferred) to capture a desktop screenshot in the local dev stack; discover and read `DESIGN.md` (or equivalent) and project design/interface instructions (`AGENTS.md`, `.agents/reference/`, linked design docs), then compare visual parity against a `Reference Parity` sibling route. If the agent cannot inspect images directly, run a headless DOM / computed-style comparison script against the sibling route (checking shared header component, container max-width, primitive classes, and `focus-visible` styles)
    - **CLI change** — run the command and capture stdout/stderr
    - **Library / module change** — write a small integration script that imports the module and exercises the public API; capture output
 
@@ -94,8 +94,8 @@ Exercise the changed flow in the running system and capture observed evidence.
 
 4. Capture evidence:
 
-   - Save response bodies, screenshots, or terminal output to `/tmp/aet-reports/{task-id}/evidence/`
-   - Use descriptive filenames: `{mode}-{timestamp}-{slug}.{ext}` (e.g. `feature-20260115-143022-login-200.json`)
+   - Save response bodies, screenshots, or terminal output under `~/.aet/reports/{slug}/{task-id}/evidence/` (respecting `AET_REPORTS_DIR` if set), alongside `verify.json`
+   - Use descriptive filenames: `{mode}-{timestamp}-{slug}.{ext}` (e.g. `feature-20260115-143022-login-200.json`, `feature-20260115-143022-dashboard.png`)
    - Include a metadata header in text artifacts:
 
      ```
@@ -118,19 +118,22 @@ Exercise the changed flow in the running system and capture observed evidence.
    `aet ship gate` require (ADR-070), and a stage without it does not advance.
 
    ```
-   aet gate submit --stage verify --verdict pass --summary "<what was exercised, one line>"
+   aet gate submit --stage verify --verdict <pass|fail> \
+     --artifact <path-to-artifact> \
+     --summary "<what was exercised, one line>"
    ```
 
+   Pass `--artifact` (repeatable) for each captured evidence file under `~/.aet/reports/{slug}/{task-id}/evidence/`.
    The output path is in `$AET_EVIDENCE_PATH` (or `$AET_EVIDENCE_PATH_VERIFY` in
-   a grouped session). Point the summary at the artifact paths from step 4.
-   The summary must be a substantive attestation of what was exercised; empty
-   strings, whitespace, and placeholder values (e.g. `pending`, `todo`, `tbd`,
-   `placeholder`, `n/a`, `none`, `null`, `wip`) are refused by `validate_verdict`.
+   a grouped session). Point the summary at what was exercised and verified.
+   The summary must be a substantive attestation; empty strings, whitespace, and
+   placeholder values (e.g. `pending`, `todo`, `tbd`, `placeholder`, `n/a`,
+   `none`, `null`, `wip`) are refused by `validate_verdict`.
 
-7. If evidence capture fails (flow does not work, crashes, or returns unexpected result):
-   - Treat as a bug — fix in source, add regression test, re-capture evidence
-   - Do not proceed to review until evidence is clean
-   - Submit `--verdict fail` rather than leaving the stage without a verdict
+7. If evidence capture fails (visual drift, flow crashes, unexpected result, or inability to boot/render the route in an unattended worktree):
+   - Because `verify` runs **after** `aet-review`, `aet-cso`, and `aet-sync-docs`, **do not** edit source code in place after review
+   - Submit `--verdict fail` with concrete findings (or the boot/capture blocker in an unattended run) and any captured `--artifact` paths, then **stop**
+   - Never submit an unverifiable `pass` when capture fails or the dev stack cannot start
 
 ### `reproduction`
 
@@ -180,7 +183,7 @@ Reproduce a reported bug and capture the exact steps and observed behavior.
 ## Key Principles
 
 - **Observed > Mocked** — capture the real system's behavior, not a test double's
-- **Critical only** — normal and trivial tasks skip live verification to preserve velocity
+- **Policy-gated** — run for critical work and whenever `verify: required` is declared (e.g., new frontend routes/pages); skip otherwise to preserve velocity
 - **Evidence is append-only** — never overwrite an evidence file; use timestamps
 - **Tool-agnostic** — curl, CLI output, and screenshots are all valid; Playwright is optional
 - **Fail the substrate, fail the pipeline** — a broken foundation blocks all downstream work
@@ -188,7 +191,7 @@ Reproduce a reported bug and capture the exact steps and observed behavior.
 ## Rules
 
 - Never mock first-party modules during evidence capture
-- Never commit `/tmp/aet-reports/` files to the repository
+- Never commit report or evidence files to the repository
 - Never skip foundation smoke before critical work
 - Always include metadata headers in text evidence artifacts
 - Always append feature-mode evidence to the QA report when one exists

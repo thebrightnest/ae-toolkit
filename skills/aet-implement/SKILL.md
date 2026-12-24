@@ -63,19 +63,25 @@ Execute a plan.md from start to finish with self-validation.
       - If > 0: print `"Local main is behind origin/main. Pull first: git pull origin main"`; **hard stop** unless user confirms
 
 3. Read the rendered plan file provided for this task
-4. **Reconciliation checkpoint:** Before writing code, compare constraints and requirements stated in the plan's prose against the code blocks and file edits. If they disagree:
+4. **UI Pre-Flight (conditional):** If `## Files to Modify` touches frontend UI files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.blade.php`, `.erb`, `.twig`, `.cshtml`, `.css`, `.scss`, `.module.css`, `.html` excluding email/non-UI templates, or CSS-in-JS `.ts`/`.js` style modules), complete [references/ui-preflight.md](references/ui-preflight.md) before writing code:
+   - Discover and read `DESIGN.md` (or equivalent) **and** project design/interface instructions (`AGENTS.md`, `.agents/reference/`, linked design docs)
+   - Inspect the shared UI primitive barrel/index (or note `"no shared UI library detected"`)
+   - Read the named `Reference Parity` sibling page(s) (or one sibling in the same nav group, unless marked `none — <reason>`)
+   - Read only the in-scope section(s) of any linked `Design Reference` prototype
+   - Record primitives reused and reference page(s) inspected in the summary and `aet handoff append`
+5. **Reconciliation checkpoint:** Before writing code, compare constraints and requirements stated in the plan's prose against the code blocks and file edits. If they disagree:
    - Stop and print the discrepancy
    - Do not silently follow the code block over the prose
    - Flag for human judgment or replanning
-5. Create a feature branch if not already on one
-6. Execute tasks in the order specified in the plan
-7. After each task, run the relevant validation from the plan's self-validation strategy. **If validation fails, stop immediately, report the failing task and the failure, and do not start the next task until it passes.**
-8. **Create a separate git commit for each plan task before starting the next task or concluding implementation:**
+6. Create a feature branch if not already on one
+7. Execute tasks in the order specified in the plan
+8. After each task, run the relevant validation from the plan's self-validation strategy. **If validation fails, stop immediately, report the failing task and the failure, and do not start the next task until it passes.**
+9. **Create a separate git commit for each plan task before starting the next task or concluding implementation:**
    - Multi-task plans (`plan_task_count(spec) > 1`) **require atomic per-task commits**.
    - Do not combine multiple plan tasks into a single monolithic commit. A multi-task plan with only one commit trips the monolithic commit guard (`is_monolithic_commit`) at the merge gate and halts integration.
    - Each commit message must reference the ticket/plan and describe the specific task completed.
-9. Compare implementation against the plan — flag any deviation
-10. Summarize what was built, what validation passed, and any deviations
+10. Compare implementation against the plan — flag any deviation
+11. Summarize what was built, what validation passed, and any deviations
 
 **Fresh session reminder:**
 If this session still contains planning context, strongly recommend clearing it first:
@@ -106,7 +112,7 @@ Worktree mode puts each implementation on its own branch using standard git comm
    ```
 
 5. Execute the normal implement steps (above) from inside the worktree directory,
-   **skipping step 5** (branch already created by the worktree setup).
+   **skipping step 6** (branch already created by the worktree setup).
 6. Commit the work, creating a separate git commit for each plan task (never a single monolithic commit for multi-task plans).
 7. Return to the repo root:
 

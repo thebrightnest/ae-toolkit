@@ -46,6 +46,9 @@ Staff-level diff review with multiple lenses.
    - **Conditional Side Effects** — are there hidden side effects in conditional branches?
    - **Error Handling** — are all error paths handled? Are failures observable?
    - **Completeness** — does the diff deliver the behavior described in the acceptance criteria? Ask: "If I exercised this as the user, what would I see?" This catches missing CSS, missing endpoints, and missing error states even when the plan never mentioned them.
+   - **Design System & Primitive Parity (conditional)** — when the diff touches frontend UI files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.blade.php`, `.erb`, `.twig`, `.cshtml`, `.css`, `.scss`, `.module.css`, `.html` excluding email/non-UI templates, or CSS-in-JS `.ts`/`.js` style modules), run [references/ui-parity-check.md](references/ui-parity-check.md) (complementing [references/css-completeness-check.md](references/css-completeness-check.md)):
+     - **`fix-now`:** hand-rolled controls/chrome when an equivalent primitive is confirmed in the shared UI barrel (excluding files inside the UI library itself); interactive elements stripping outlines without a `focus-visible` ring; UI primitives or tokens promised in the plan that were silently omitted; bypassed shared shell/page-header components.
+     - **`flag-for-human`:** layout, container width, or spacing-rhythm drift relative to `Reference Parity` sibling pages when no shared shell component was bypassed.
    - **Tests** — coverage completeness check:
 
      1. For each new source file in the diff, verify at least one test file imports or references it. If none exists, classify as **fix-now**.
