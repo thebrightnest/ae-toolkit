@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from typer.testing import CliRunner
 
-from aet import integration_lock, plan_parser, validation
+from aet import evidence, integration_lock, plan_parser, validation
 from aet.backends import create_backend
 from aet.backends.git_refs_backend import GitRefsBackend
 from aet.cli import ship
@@ -191,6 +191,40 @@ class TestShipMergeCommand(unittest.TestCase):
             rc = ship.cmd_merge(args)
         self.assertEqual(rc, 0)
         mock_integrate.assert_called_once()
+
+    def test_ship_merge_prints_verify_evidence(self):
+        """cmd_merge prints verification summary and artifact paths when verify.json exists."""
+        args = SimpleNamespace(plan="t1", branch="dev", task_id="t1", spec=self._spec())
+        merged_res = IntegrateResult("merged", detail="abc123")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            verify_path = Path(tmpdir) / "verify.json"
+            verify_path.write_text(
+                json.dumps(
+                    {
+                        "task_id": "t1",
+                        "stage": "verified",
+                        "skill": "aet-verify",
+                        "verdict": "pass",
+                        "summary": "Verified checkout flow",
+                        "generated_at": "2026-12-23T00:00:00Z",
+                        "tree_hash": "abc123",
+                        "artifacts": ["/tmp/checkout.png"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+            with patch.object(ship, "_resolve_ship_task", return_value=None), \
+                 patch.object(ship, "_resolve_feature_branch", return_value="t1"), \
+                 patch.object(ship, "_find_target_worktree", return_value=Path("/fake/worktree")), \
+                 patch.object(ship, "integrate", return_value=merged_res), \
+                 patch.object(evidence, "evidence_path", return_value=verify_path), \
+                 patch("sys.stdout", stdout):
+                rc = ship.cmd_merge(args)
+        self.assertEqual(rc, 0)
+        out = stdout.getvalue()
+        self.assertIn("Verified checkout flow", out)
+        self.assertIn("/tmp/checkout.png", out)
 
     def test_merge_calls_integrate_with_task_recorded_branch(self):
         """cmd_merge passes task dict with recorded branch to integrate."""

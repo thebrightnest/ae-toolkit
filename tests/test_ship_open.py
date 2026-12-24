@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from unittest.mock import patch
 
 from typer.testing import CliRunner
 
-from aet import plan_parser
+from aet import evidence, plan_parser
 from aet.backends.git_refs_backend import GitRefsBackend
 
 # Prefer the worktree source tree over any installed ``aet`` package.
@@ -447,6 +448,60 @@ class TestShipOpenChecks(unittest.TestCase):
             "changelog\n",
         )
         self.assertNotIn("STACKED PR", body)
+
+    def test_build_pr_body_includes_verify_evidence(self):
+        """The PR body includes Verification Evidence when verify.json exists."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            verify_path = Path(tmpdir) / "verify.json"
+            verify_path.write_text(
+                json.dumps(
+                    {
+                        "task_id": "t1",
+                        "stage": "verified",
+                        "skill": "aet-verify",
+                        "verdict": "pass",
+                        "summary": "Verified layout across viewports",
+                        "generated_at": "2026-12-23T00:00:00Z",
+                        "tree_hash": "abc123",
+                        "artifacts": ["/tmp/desktop.png", "/tmp/mobile.png"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with patch.object(evidence, "evidence_path", return_value=verify_path):
+                body = ship._build_pr_body(
+                    self._spec(),
+                    ship.StackInfo(
+                        trunk_ref="origin/main",
+                        base_ref="origin/main",
+                        parent=None,
+                        position=None,
+                    ),
+                    [],
+                    "changelog\n",
+                )
+        self.assertIn("## Verification Evidence", body)
+        self.assertIn("Verified layout across viewports", body)
+        self.assertIn("/tmp/desktop.png", body)
+        self.assertIn("/tmp/mobile.png", body)
+
+    def test_build_pr_body_omits_verify_section_when_absent(self):
+        """The PR body omits Verification Evidence when verify.json does not exist."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_path = Path(tmpdir) / "verify.json"
+            with patch.object(evidence, "evidence_path", return_value=missing_path):
+                body = ship._build_pr_body(
+                    self._spec(),
+                    ship.StackInfo(
+                        trunk_ref="origin/main",
+                        base_ref="origin/main",
+                        parent=None,
+                        position=None,
+                    ),
+                    [],
+                    "changelog\n",
+                )
+        self.assertNotIn("Verification Evidence", body)
 
     def test_open_release_guard_blocks_chore_release_commit(self):
         """A chore(release) commit in the range stops PR creation."""

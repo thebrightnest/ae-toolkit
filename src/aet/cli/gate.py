@@ -288,6 +288,7 @@ def _build_payload(
     divergences: list[str],
     task_id: str,
     test_command: str | None,
+    artifacts: list[str] | None = None,
 ) -> dict[str, Any]:
     """Construct a verdict record from CLI builder options."""
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -312,7 +313,9 @@ def _build_payload(
     elif stage == "sync-docs":
         record["divergences"] = _load_divergences(divergences)
     elif stage == "verify":
-        pass
+        cleaned_artifacts = [a for a in (artifacts or []) if a.strip()]
+        if cleaned_artifacts:
+            record["artifacts"] = cleaned_artifacts
     elif stage == "guard_refused":
         record["detail"] = summary or ""
 
@@ -364,6 +367,7 @@ def _submit(args: argparse.Namespace) -> int:
                 divergences=list(args.divergence) if args.divergence else [],
                 task_id=task_id,
                 test_command=getattr(args, "test_command", None),
+                artifacts=list(getattr(args, "artifact", None) or []),
             )
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             backend.close()
@@ -549,6 +553,11 @@ def submit(
     test_command: str | None = typer.Option(
         None, "--test-command", help="Override the test command recorded in qa verdicts"
     ),
+    artifact: list[str] = typer.Option(
+        [],
+        "--artifact",
+        help="Verification artifact path (verify builder mode; repeatable)",
+    ),
 ) -> None:
     """Validate and write a stage verdict.
 
@@ -563,6 +572,7 @@ def submit(
         summary=summary,
         divergence=divergence,
         test_command=test_command,
+        artifact=artifact,
     )
     rc = _submit(args)
     raise typer.Exit(rc)

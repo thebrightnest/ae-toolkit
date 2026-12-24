@@ -520,6 +520,35 @@ class TestGateSubmitBuilder(unittest.TestCase):
             self.assertEqual(verdict_events[0]["task"], "twe-03")
             self.assertEqual(verdict_events[0]["payload"]["verdict"], "pass")
 
+    def test_gate_submit_verify_records_artifacts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            dest = tmp / "verify.json"
+            env = {
+                "AET_EVIDENCE_PATH": str(dest),
+                "AET_TASK_ID": "ui-compliance-01",
+            }
+            with patch.dict(os.environ, env, clear=True):
+                rc, _out, err = self._run(
+                    [
+                        "submit",
+                        "--stage",
+                        "verify",
+                        "--verdict",
+                        "pass",
+                        "--summary",
+                        "Verified UI layout and captured screenshots",
+                        "--artifact",
+                        "/path/a.png",
+                        "--artifact",
+                        "/path/b.png",
+                    ]
+                )
+            self.assertEqual(rc, 0, err)
+            self.assertTrue(dest.is_file(), "verify.json was not written")
+            written = json.loads(dest.read_text(encoding="utf-8"))
+            self.assertEqual(written["artifacts"], ["/path/a.png", "/path/b.png"])
+
 
 class TestBoundaryLens(unittest.TestCase):
     """The boundary-contract lens blocks review submits when both sides changed."""

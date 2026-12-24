@@ -40,7 +40,7 @@ import typer
 from typer.core import TyperGroup
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-from aet import gate, plan_parser, validation  # noqa: I001, E402
+from aet import evidence, gate, plan_parser, validation  # noqa: I001, E402
 from aet.backends import create_backend  # noqa: E402
 from aet.backends.factory import DEFAULT_CONFIG_PATH, resolve_config, resolve_integration_mode  # noqa: E402
 from aet.branch_ref import resolve_integration_branch_for_task, resolve_trunk_branch  # noqa: E402
@@ -779,11 +779,26 @@ def _generate_changelog_entry(subjects: list[str], spec: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _load_verify_evidence(task_id: Optional[str]) -> Optional[dict[str, Any]]:
+    """Load the task's verify.json if present and valid JSON; fail open otherwise."""
+    if not task_id:
+        return None
+    try:
+        path = evidence.evidence_path(task_id, "verify")
+        if not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
 def _build_pr_body(
     spec: dict[str, Any],
     stack: StackInfo,
     scope_audit: list[str],
     changelog_entry: str,
+    task_id: Optional[str] = None,
 ) -> str:
     """Assemble the PR body with links, scope audit, and stacked-PR warnings."""
     parts: list[str] = []
@@ -799,6 +814,21 @@ def _build_pr_body(
         parts.append("Files changed outside this task's expected scope:")
         for path in scope_audit:
             parts.append(f"- {path}")
+        parts.append("")
+
+    resolved_task_id = task_id or spec.get("frontmatter", {}).get("id") or spec.get("id")
+    verify_data = _load_verify_evidence(resolved_task_id)
+    if verify_data:
+        parts.append("## Verification Evidence")
+        parts.append("")
+        summary = verify_data.get("summary")
+        if isinstance(summary, str) and summary.strip():
+            parts.append(f"- **Summary:** {summary.strip()}")
+        artifacts = verify_data.get("artifacts")
+        if isinstance(artifacts, list):
+            for artifact in artifacts:
+                if isinstance(artifact, str) and artifact.strip():
+                    parts.append(f"- `{artifact.strip()}`")
         parts.append("")
 
     if stack.parent is not None:
@@ -931,7 +961,7 @@ def cmd_open(args: SimpleNamespace) -> int:
         parent=None,
         position=None,
     )
-    body = _build_pr_body(spec, stack, result.scope_audit, changelog_entry)
+    body = _build_pr_body(spec, stack, result.scope_audit, changelog_entry, task_id=plan_id)
 
     print("Creating PR...")
     ok, output = _create_pr(result.pr_base, title, body)
@@ -1385,6 +1415,17 @@ def cmd_merge(args: SimpleNamespace) -> int:
         )
         if not flush_res.ok or flush_res.status == "red":
             return _fail(f"Flush failed: {flush_res.error or flush_res.output or 'flush failed'}")
+
+    verify_data = _load_verify_evidence(task_id)
+    if verify_data:
+        summary = verify_data.get("summary")
+        if isinstance(summary, str) and summary.strip():
+            print(f"Verification: {summary.strip()}")
+        artifacts = verify_data.get("artifacts")
+        if isinstance(artifacts, list):
+            for artifact in artifacts:
+                if isinstance(artifact, str) and artifact.strip():
+                    print(f"  - {artifact.strip()}")
 
     print("✅ aet ship merge complete.")
     return 0

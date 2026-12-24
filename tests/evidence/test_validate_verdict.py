@@ -124,6 +124,35 @@ class TestValidateVerdictSubstance(unittest.TestCase):
             evidence.validate_verdict(record, "qa")
         self.assertIn("verdict", str(ctx.exception).lower())
 
+    def test_verify_verdict_accepts_optional_artifacts(self):
+        # Omitting artifacts still passes
+        evidence.validate_verdict(_valid_verify_record(), "verify")
+        # Empty list passes
+        evidence.validate_verdict(_valid_verify_record(artifacts=[]), "verify")
+        # List of non-empty strings passes
+        evidence.validate_verdict(
+            _valid_verify_record(artifacts=["/path/to/screenshot.png", "/path/to/other.png"]),
+            "verify",
+        )
+
+    def test_verify_verdict_rejects_non_string_artifacts(self):
+        with self.assertRaises(evidence.VerdictValidationError):
+            evidence.validate_verdict(
+                _valid_verify_record(artifacts="/path/to/screenshot.png"), "verify"
+            )
+        with self.assertRaises(evidence.VerdictValidationError):
+            evidence.validate_verdict(
+                _valid_verify_record(artifacts=[123]), "verify"
+            )
+        with self.assertRaises(evidence.VerdictValueError):
+            evidence.validate_verdict(
+                _valid_verify_record(artifacts=[""]), "verify"
+            )
+        with self.assertRaises(evidence.VerdictValueError):
+            evidence.validate_verdict(
+                _valid_verify_record(artifacts=["   "]), "verify"
+            )
+
 
 class TestGateSubmitSubstanceRefusal(unittest.TestCase):
     """aet gate submit exits non-zero when summary is a placeholder or empty."""

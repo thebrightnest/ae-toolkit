@@ -300,6 +300,7 @@ from the supplied options. In that mode ``AET_TASK_ID`` must be set.
 - `--summary` *str* — One-line verdict summary
 - `--divergence` *str* — Divergence item or file path (sync-docs builder mode; repeatable) (default: `[]`)
 - `--test-command` *str* — Override the test command recorded in qa verdicts
+- `--artifact` *str* — Verification artifact path (verify builder mode; repeatable) (default: `[]`)
 
 ## `aet gate review`
 

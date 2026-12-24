@@ -257,6 +257,24 @@ def validate_verdict(record: dict[str, Any], kind: str) -> None:
                 f"summary must be a real attestation, got placeholder {summary!r}"
             )
 
+    if kind == "verify" and "artifacts" in record:
+        artifacts = record["artifacts"]
+        if not isinstance(artifacts, list):
+            raise VerdictValidationError(
+                f"Key 'artifacts' for 'verify' verdict must be list, "
+                f"got {type(artifacts).__name__}"
+            )
+        for item in artifacts:
+            if not isinstance(item, str):
+                raise VerdictValidationError(
+                    f"Entries in 'artifacts' for 'verify' verdict must be str, "
+                    f"got {type(item).__name__}"
+                )
+            if not item.strip():
+                raise VerdictValueError(
+                    "Entries in 'artifacts' must not be empty or whitespace-only"
+                )
+
 
 def write_verdict(
     task_id: str,
