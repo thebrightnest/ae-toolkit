@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.27.0] — 2026-12-24
+
+### Added
+
+- **Canonical verification artifact paths in `verify.json` and `aet gate submit --artifact`** — `verify` verdicts accept an optional, validated `artifacts` list of non-empty path strings (`src/aet/evidence.py`), and `aet gate submit --stage verify` accepts repeatable `--artifact <path>` options to record local verification evidence paths (such as screenshots or logs).
+- **Fail-open verification evidence surfacing in `aet ship`** — `aet ship open` appends a `## Verification Evidence` section (verdict summary and bulleted artifact paths) to the PR body when `verify.json` exists, and `aet ship merge` prints the verification summary and artifact paths on completion. When no `verify.json` exists, output is unchanged.
+- **UI pre-flight and UI parity review references** — added `skills/aet-implement/references/ui-preflight.md` (mandatory design-system and reference-page inventory before editing frontend code) and `skills/aet-review/references/ui-parity-check.md` (design-system reuse and reference-page parity review lens).
+
+### Changed
+
+- **UI Parity Contract in `aet-plan` and `aet-validate-scope`** — UI plans now require a `Reference Parity` declaration (with a greenfield `none — <reason>` escape hatch), primitive-level acceptance criteria, explicit in-scope vs. deferred milestone scoping for multi-milestone prototypes, and `verify: required` (or `verify: skipped` with `verify_reason`) for new frontend routes or top-level pages. `aet-validate-scope`'s UI Coverage Lens enforces these as blocking checks, and ADR-067 records the UI-route `verify: required` policy and `fast`-tier trade-off.
+- **Visual verification and artifact capture in `aet-verify`** — `aet-verify` checks visual and layout parity across required states and viewports, captures screenshot artifacts, and records them with `aet gate submit --stage verify --artifact <path>` so `aet ship` surfaces them automatically.
+
+**Upgrading from 1.26.0:** run `aet update`. No configuration changes are required; existing `verify.json` verdicts without `artifacts` remain valid, and UI parity checks apply automatically to new frontend plans.
+
+---
+
 ## [1.26.0] — 2026-12-06
 
 ### Added
