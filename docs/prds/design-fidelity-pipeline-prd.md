@@ -135,5 +135,5 @@ This PRD closes both gaps in one coherent initiative: fix and harden frontmatter
 None — all open questions and second-opinion review findings (B1–B5, S1–S7) are resolved above.
 
 ---
-*Stage: scope-validated*
-*Next step: `aet sprint add <plan>` then `/aet-drive` (or `aet run-one <id>`)*
+*Stage: synced*
+*Next step: run `aet-ship`*

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -303,6 +304,12 @@ def prd_path_for_plan(plan_path: Path, repo_root: str | Path | None = None) -> P
     return prd_path_from_text(text, repo_root=repo_root)
 
 
+# Frontmatter keys that route gated pipeline stages at plan time. Each key is
+# optional (a missing key defaults to ``required`` at run time); when present
+# it must be ``required`` or ``skipped``, and ``skipped`` must carry a
+# non-empty ``<key>_reason`` recording the plan-time judgment.
+ROUTING_GATE_KEYS = ("security_review", "docs_sync", "verify")
+
 # Frontmatter keys that travel with the task record so the plan file is not
 # required at run time (R-19).  Any key not in this set stays in the rendered
 # plan body and is not duplicated in the record.
@@ -310,11 +317,29 @@ _CARRIED_FM_KEYS = (
     "id",
     "size",
     "pipeline",
-    "security_review",
-    "docs_sync",
     "workflow",
     "blocked_by",
     "work_class",
+    *ROUTING_GATE_KEYS,
+    *(f"{key}_reason" for key in ROUTING_GATE_KEYS),
+    "ui_impact",
+    "design_reference",
+    "design_fidelity",
+)
+
+# All recognized plan frontmatter keys (carried keys plus valid non-carried
+# metadata). ``status`` is intentionally excluded per ADR-055.
+KNOWN_PLAN_FM_KEYS: frozenset[str] = frozenset(_CARRIED_FM_KEYS) | frozenset(
+    {
+        "identity",
+        "prd",
+        "epic",
+        "title",
+        "created",
+        "updated",
+        "author",
+        "tags",
+    }
 )
 
 
@@ -563,12 +588,6 @@ def is_task_inert(task: dict[str, Any]) -> tuple[bool, str | None]:
 is_inert = is_task_inert
 
 
-# Frontmatter keys that route gated pipeline stages at plan time. Each key is
-# optional (a missing key defaults to ``required`` at run time); when present
-# it must be ``required`` or ``skipped``, and ``skipped`` must carry a
-# non-empty ``<key>_reason`` recording the plan-time judgment.
-ROUTING_GATE_KEYS = ("security_review", "docs_sync", "verify")
-
 # Map from verdict kind to the plan-frontmatter routing key that controls it.
 VERDICT_GATE_KEYS: dict[str, str] = {
     "cso": "security_review",
@@ -616,6 +635,40 @@ def _routing_key_error(data: dict[str, Any]) -> str | None:
     return None
 
 
+def _design_fidelity_error(data: dict[str, Any]) -> str | None:
+    """Validate flat design-fidelity frontmatter keys of one plan.
+
+    Returns an error reason, or None when the keys satisfy the contract.
+    """
+    ui_impact = data.get("ui_impact")
+    if ui_impact is not None:
+        if not isinstance(ui_impact, str) or ui_impact not in {"none", "minor", "major"}:
+            return f"invalid ui_impact: {ui_impact} (must be none, minor, or major)"
+
+    design_ref = data.get("design_reference")
+    has_valid_ref = False
+    if design_ref is not None:
+        if isinstance(design_ref, str):
+            if not design_ref.strip():
+                return "design_reference must be a non-empty string or list of non-empty strings"
+            has_valid_ref = True
+        elif isinstance(design_ref, list):
+            if not design_ref or not all(isinstance(item, str) and item.strip() for item in design_ref):
+                return "design_reference must be a non-empty string or list of non-empty strings"
+            has_valid_ref = True
+        else:
+            return "design_reference must be a non-empty string or list of non-empty strings"
+
+    design_fidelity = data.get("design_fidelity")
+    if design_fidelity is not None:
+        if not isinstance(design_fidelity, str) or design_fidelity not in {"match", "direction"}:
+            return f"invalid design_fidelity: {design_fidelity} (must be match or direction)"
+        if design_fidelity == "match" and not has_valid_ref:
+            return "design_reference is required when design_fidelity is match"
+
+    return None
+
+
 def intake_validation_errors(
     plan_files: list[Path],
     limit_to: set[Path] | None = None,
@@ -656,6 +709,13 @@ def intake_validation_errors(
         if limit_to is not None and pf not in limit_to:
             continue
 
+        for key in data:
+            if key not in KNOWN_PLAN_FM_KEYS:
+                print(
+                    f"⚠️  {pf.name}: unrecognized frontmatter key '{key}'",
+                    file=sys.stderr,
+                )
+
         if not task_id:
             errors.append((pf, "missing id"))
             continue
@@ -681,6 +741,11 @@ def intake_validation_errors(
         routing_error = _routing_key_error(data)
         if routing_error:
             errors.append((pf, routing_error))
+            continue
+
+        design_error = _design_fidelity_error(data)
+        if design_error:
+            errors.append((pf, design_error))
             continue
 
         blocked_by = data.get("blocked_by", [])

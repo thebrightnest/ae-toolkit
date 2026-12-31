@@ -11,11 +11,50 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import datetime
+from pathlib import Path
 
 import typer
 
 from aet.backends.factory import create_backend  # noqa: E402
+from aet.plan_parser import ROUTING_GATE_KEYS, is_task_inert, parse_frontmatter  # noqa: E402
 from aet.queue import QueueIntegrityError, build_blocks, current_state, lease_guard  # noqa: E402
+
+_CARRIED_GATE_KEYS = (
+    *ROUTING_GATE_KEYS,
+    *(f"{key}_reason" for key in ROUTING_GATE_KEYS),
+)
+
+
+def _report_gate_key_drift(tasks: list[dict]) -> None:
+    """Warn when an inert task's plan_file has carried gate keys differing from spec."""
+    for task in tasks:
+        inert, _ = is_task_inert(task)
+        if not inert:
+            continue
+        plan_file_str = task.get("plan_file")
+        if not plan_file_str:
+            continue
+        plan_path = Path(plan_file_str)
+        if not plan_path.is_file():
+            continue
+        spec = task.get("spec")
+        if not isinstance(spec, dict):
+            continue
+        spec_fm = spec.get("frontmatter")
+        if not isinstance(spec_fm, dict):
+            spec_fm = {}
+        plan_fm = parse_frontmatter(plan_path)
+        drifted = [
+            key
+            for key in _CARRIED_GATE_KEYS
+            if (key in plan_fm or key in spec_fm) and plan_fm.get(key) != spec_fm.get(key)
+        ]
+        if drifted:
+            print(
+                f"⚠️  Gate-key drift for '{task.get('id')}' "
+                f"({', '.join(drifted)} differs from spec). "
+                f"Re-ingest with: aet sprint add {plan_file_str}"
+            )
 
 
 def _sync(args: argparse.Namespace) -> int:
@@ -56,6 +95,8 @@ def _sync(args: argparse.Namespace) -> int:
         return 1
 
     backend.save(final_queue, wrapper={"queue_updated_at": datetime.now().isoformat()})
+
+    _report_gate_key_drift(final_queue)
 
     print(
         f"\n✅ Sync complete: 0 new tasks added, {len(final_queue)} existing tasks preserved, "
