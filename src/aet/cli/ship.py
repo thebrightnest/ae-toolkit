@@ -1415,6 +1415,13 @@ def cmd_merge(args: SimpleNamespace) -> int:
         )
         if not flush_res.ok or flush_res.status == "red":
             return _fail(f"Flush failed: {flush_res.error or flush_res.output or 'flush failed'}")
+        if flush_res.status == "empty" or (
+            isinstance(flush_res.tasks_flushed, list) and task_id not in flush_res.tasks_flushed
+        ):
+            return _fail(
+                f"Flush did not merge {task_id} (status={flush_res.status}); "
+                "task was ejected back to awaiting_merge."
+            )
 
     verify_data = _load_verify_evidence(task_id)
     if verify_data:

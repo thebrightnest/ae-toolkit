@@ -87,6 +87,23 @@ class TestShipMergeConflictHandling(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("Release guard refused", fake_err.getvalue())
 
+    def test_cmd_merge_fails_closed_when_flush_ejects_task(self):
+        """cmd_merge exits non-zero when train.flush ejects the task and returns empty."""
+        from aet.train import FlushResult
+
+        args = SimpleNamespace(plan="t1", branch="dev", task_id="t1", spec={"tasks": []})
+        staged_res = IntegrateResult("staged", detail="abc123")
+        empty_flush = FlushResult(ok=True, status="empty", tasks_flushed=[])
+        with patch.object(ship, "_resolve_ship_task", return_value=None), \
+             patch.object(ship, "_resolve_feature_branch", return_value="t1"), \
+             patch.object(ship, "_find_target_worktree", return_value=Path("/fake/worktree")), \
+             patch.object(ship, "integrate", return_value=staged_res), \
+             patch("aet.train.flush", return_value=empty_flush), \
+             patch("sys.stderr", new=io.StringIO()) as fake_err:
+            rc = ship.cmd_merge(args)
+        self.assertEqual(rc, 1)
+        self.assertIn("ejected back to awaiting_merge", fake_err.getvalue())
+
 
 class TestShipMergeCommand(unittest.TestCase):
     """Behavior-driven tests for `cmd_merge`."""

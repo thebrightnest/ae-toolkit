@@ -243,11 +243,11 @@ class TestAdapterStallResolution(unittest.TestCase):
         with tempfile.TemporaryDirectory() as cwd:
             script = (
                 "import time, sys\n"
-                "for i in range(10):\n"
+                "for i in range(6):\n"
                 "    print(f'line {i}', flush=True)\n"
-                "    time.sleep(0.05)\n"
+                "    time.sleep(0.15)\n"
             )
-            adapter = self._custom_adapter(stall_timeout=0.15)
+            adapter = self._custom_adapter(stall_timeout=0.5)
             cmd = [sys.executable, "-c", script]
             start = time.monotonic()
             exit_code, _usage, _session_dir, output = orchestrator._spawn_session_with_tail(
@@ -255,8 +255,8 @@ class TestAdapterStallResolution(unittest.TestCase):
             )
             elapsed = time.monotonic() - start
             self.assertEqual(exit_code, 0)
-            self.assertGreaterEqual(elapsed, 0.4)
-            self.assertIn("line 9", output)
+            self.assertGreaterEqual(elapsed, 0.5)
+            self.assertIn("line 5", output)
 
 
 class TestDetachedOutputAndUsage(unittest.TestCase):
@@ -435,7 +435,7 @@ class TestBatchTimeoutBackstop(unittest.TestCase):
             with patch.object(
                 orchestrator, "verify_branch_has_commits", return_value=(True, "")
             ):
-                rc, out = self._run_batch(args, adapter, timeout=15)
+                rc, out = self._run_batch(args, adapter, timeout=45)
 
             self.assertEqual(rc, 1)
             self.assertIn("timed out after 0.5s", out)

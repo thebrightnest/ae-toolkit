@@ -446,8 +446,8 @@ class TestOperatorStopIntegration(unittest.TestCase):
             thread = threading.Thread(target=target)
             thread.start()
 
-            # Wait for the child session to start
-            for _ in range(100):
+            # Wait for the child session to start (generous bound under parallel xdist load)
+            for _ in range(400):
                 if os.path.exists(started_file):
                     break
                 time.sleep(0.05)

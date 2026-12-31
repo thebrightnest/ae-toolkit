@@ -1,4 +1,6 @@
 {
   "trunk_branch": "main",
-  "integration_branch": "main"
+  "integration_branch": "main",
+  "lint_command": "make lint-fast",
+  "validation_timeout": 1200
 }
