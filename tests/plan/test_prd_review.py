@@ -568,3 +568,75 @@ def test_run_prd_review_forwards_stderr_on_success(tmp_path: Path):
     assert rc == 0
     assert "Info: using cached session" in stderr.getvalue()
     assert "Review text." in stdout.getvalue()
+
+
+def test_prd_review_appends_visual_completeness_guidance_for_major_ui_impact():
+    template = (
+        "Review the document at {target}.\n\n"
+        "{focus}Provide a structured review.\n"
+    )
+    prompt = prd_review.render_review_prompt(
+        template,
+        target="/path/to/prd.md",
+        ui_impact="major",
+    )
+    assert "### Visual" in prompt
+    assert "see prototype" in prompt
+    assert "blocking" in prompt.lower()
+
+
+def test_prd_review_omits_visual_guidance_for_none_ui_impact():
+    template = (
+        "Review the document at {target}.\n\n"
+        "{focus}Provide a structured review.\n"
+    )
+    prompt = prd_review.render_review_prompt(
+        template,
+        target="/path/to/prd.md",
+        ui_impact="none",
+    )
+    assert "### Visual" not in prompt
+    assert "see prototype" not in prompt
+
+
+def test_run_prd_review_reads_major_ui_impact_from_frontmatter(tmp_path: Path):
+    prd_file = tmp_path / "prd.md"
+    prd_file.write_text(
+        "---\nid: ui-redesign\nui_impact: major\n---\n\n# PRD\n",
+        encoding="utf-8",
+    )
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    captured_inputs: list[str] = []
+
+    mock_proc = MagicMock()
+    mock_proc.returncode = 0
+    mock_proc.stdout = "Review text."
+    mock_proc.stderr = ""
+
+    with patch("shutil.which", return_value="/usr/local/bin/claude"), \
+         patch("subprocess.run") as mock_run, \
+         patch.object(cli_adapter, "detect_host_adapter", return_value=None):
+        def fake_run(cmd, *args, **kwargs):
+            if cmd[0] == "claude":
+                captured_inputs.append(kwargs.get("input", ""))
+                return mock_proc
+            m = MagicMock()
+            m.returncode = 0
+            m.stdout = ""
+            return m
+
+        mock_run.side_effect = fake_run
+
+        rc = prd_review.run_prd_review(
+            prd_path=prd_file,
+            provider="claude",
+            repo_root=tmp_path,
+            stdout=stdout,
+            stderr=stderr,
+        )
+
+    assert rc == 0
+    assert len(captured_inputs) == 1
+    assert "### Visual" in captured_inputs[0]
+    assert "see prototype" in captured_inputs[0]

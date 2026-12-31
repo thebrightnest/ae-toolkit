@@ -9,3 +9,4 @@ Provide a structured review covering:
 2. Gaps, ambiguities, or contradictions (cite specific sections or lines)
 3. Risks or edge cases
 4. Concrete recommendations
+{visual_guidance}

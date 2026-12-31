@@ -141,6 +141,33 @@ class TestRtraceValidation(unittest.TestCase):
         rtrace = [f for f in findings if f.check_id == "rtrace"]
         self.assertEqual(rtrace, [], [f.message for f in rtrace])
 
+    def test_requirements_rids_includes_visual_subsection_under_requirements(self):
+        """R-ids under ## Requirements -> ### Visual are extracted by _requirements_rids."""
+        prd = self.prds_dir / "prd.md"
+        prd.write_text(
+            "# PRD Visual\n\n"
+            "## Requirements\n\n"
+            "- **R-1**: Core capability\n\n"
+            "### Visual\n\n"
+            "- **R-2**: Typography and spacing match reference\n"
+            "- **R-3**: Approved differences documented\n\n"
+            "## User Stories\n",
+            encoding="utf-8",
+        )
+
+        rids = plan_validate._requirements_rids(prd)
+        self.assertEqual(rids, {"R-1", "R-2", "R-3"})
+
+        plan = self.plans_dir / "plan.md"
+        make_plan(
+            plan,
+            prd_ref="docs/prds/prd.md",
+            body="## Task List\n1. Build UI (traces: R-1, R-2, R-3)\n",
+        )
+        findings = plan_validate.validate([plan], repo_root=self.root)
+        rtrace = [f for f in findings if f.check_id == "rtrace"]
+        self.assertEqual(rtrace, [], [f.message for f in rtrace])
+
 
 class TestAcceptanceValidation(unittest.TestCase):
     def setUp(self):

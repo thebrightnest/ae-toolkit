@@ -11,6 +11,9 @@ docs_sync: required
 docs_sync_reason: [one line]
 # verify: required
 # verify_reason: [one line if skipped]
+# ui_impact: [none | minor | major]
+# design_reference: [repo-relative tracked path, list of paths, or URL]
+# design_fidelity: [match | direction]
 # Optional identity declarations for plans that conflate two identifiers for
 # the same entity. Required when the identity-conflation lens fires; omitted
 # otherwise. Each entry names the entity, the conflated identifiers, and which
@@ -52,6 +55,14 @@ unclassified tasks makes the per-class breakdown in `aet metrics` and
      stage's need depends on the outcome of the work, declare `required` and
      say so in the reason. -->
 
+<!-- `ui_impact`, `design_reference`, and `design_fidelity` are flat per-plan
+     keys. `ui_impact` is one of `none`, `minor`, `major`. Backend/data plans
+     under a `major` PRD should declare `ui_impact: none` (scaffolding plans
+     `minor`), while at least one plan under a `major` PRD must declare
+     `ui_impact: major`. Frontmatter `design_reference` (tracked repo-relative
+     path, list of paths, or URL) is canonical over body prose and is required
+     when `design_fidelity` is `match`. -->
+
 # Plan: [Feature Name]
 
 ## Context
@@ -80,7 +91,7 @@ If a task exceeds two or more of the skill-level checks (> 600 expected diff lin
 
 ### Renderer / UI Tasks (if applicable)
 
-- **Reference Parity:** `[sibling-page-1, sibling-page-2]` (or `none — <reason>` for greenfield first-page apps)
+- **Reference Parity:** `[sibling-page-1, sibling-page-2]` (or `none — <reason>` for greenfield first-page apps; when `design_fidelity: match`, `design_reference` in frontmatter is canonical for visual look and sibling pages apply to behavior only)
 - **UI Primitives to Reuse:** `[PrimitiveA, PrimitiveB]` — also cite these primitives directly in the Task List and Acceptance Criteria (or `none — no shared UI library`)
 - **Design Reference Scope (if multi-milestone):** In scope: `[milestone/section]`; Deferred: `[later milestones]`
 - **Frontend Route Verification:** Set `verify: required` in frontmatter for new frontend routes or top-level pages (or `verify: skipped` + `verify_reason` if unattended worktrees cannot boot a dev stack)

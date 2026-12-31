@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
+from aet import plan_parser
 from aet.backends.factory import resolve_ai_config
 from aet.cli_adapter import ADAPTERS, detect_host_adapter
 from aet.project_id import resolve_repo_root
@@ -15,6 +16,13 @@ from aet.project_id import resolve_repo_root
 DEFAULT_TIMEOUT: int = 180
 MAX_OUTPUT_BYTES: int = 32 * 1024
 TRUNCATION_MARKER: str = "\n\n[Review truncated at 32 KiB]"
+
+VISUAL_COMPLETENESS_GUIDANCE: str = (
+    "\n5. Visual-completeness check (this PRD declares major UI impact or links a design reference):\n"
+    "   - Could an implementer build the intended look from the PRD's `### Visual` requirements alone "
+    "(typography, layout, color, spacing, visual emphasis, approved differences, and resolved rule conflicts)?\n"
+    "   - Flag any vague delegations (such as 'see prototype' or 'governs look and flow') as blocking gaps.\n"
+)
 
 DEFAULT_PROMPT_TEMPLATE: str = (
     "Review the document at {target}. You are giving a candid second opinion.\n"
@@ -25,6 +33,7 @@ DEFAULT_PROMPT_TEMPLATE: str = (
     "2. Gaps, ambiguities, or contradictions (cite specific sections or lines)\n"
     "3. Risks or edge cases\n"
     "4. Concrete recommendations\n"
+    "{visual_guidance}"
 )
 
 
@@ -40,15 +49,40 @@ def load_prompt_template(repo_root: Path | None = None) -> str:
     return DEFAULT_PROMPT_TEMPLATE
 
 
+def _needs_visual_guidance(
+    ui_impact: str | None = None,
+    design_reference: str | list[str] | None = None,
+) -> bool:
+    """Return True when the PRD declares major UI impact or links a design reference."""
+    if isinstance(ui_impact, str) and ui_impact.strip().lower() == "major":
+        return True
+    if isinstance(design_reference, str):
+        return bool(design_reference.strip())
+    if isinstance(design_reference, list):
+        return any(isinstance(item, str) and item.strip() for item in design_reference)
+    return False
+
+
 def render_review_prompt(
     template: str,
     target: str,
     focus: str | None = None,
+    ui_impact: str | None = None,
+    design_reference: str | list[str] | None = None,
 ) -> str:
     """Render the prompt template with document target and optional focus."""
     focus_str = f"Focus: {focus.strip()}\n\n" if focus and focus.strip() else ""
+    visual_str = (
+        VISUAL_COMPLETENESS_GUIDANCE
+        if _needs_visual_guidance(ui_impact=ui_impact, design_reference=design_reference)
+        else ""
+    )
     prompt = template.replace("{target}", target).replace("<TARGET>", target)
     prompt = prompt.replace("{focus}", focus_str).replace("<FOCUS>", focus_str)
+    if "{visual_guidance}" in prompt:
+        prompt = prompt.replace("{visual_guidance}", visual_str)
+    elif visual_str:
+        prompt = prompt.rstrip("\n") + "\n" + visual_str
     return prompt
 
 
@@ -201,7 +235,21 @@ def run_prd_review(
         cmd.extend(["--add-dir", str(resolved_prd.parent)])
 
     template = load_prompt_template(root)
-    prompt = render_review_prompt(template, str(resolved_prd), focus)
+    ui_impact: str | None = None
+    design_reference: str | list[str] | None = None
+    try:
+        fm = plan_parser.parse_frontmatter(resolved_prd)
+        ui_impact = fm.get("ui_impact")
+        design_reference = fm.get("design_reference")
+    except Exception:
+        pass
+    prompt = render_review_prompt(
+        template,
+        str(resolved_prd),
+        focus,
+        ui_impact=ui_impact,
+        design_reference=design_reference,
+    )
 
     # Execute reviewer subprocess
     try:

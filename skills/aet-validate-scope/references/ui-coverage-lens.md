@@ -49,7 +49,7 @@ For each category, ask the question against the source document. Rate the answer
 
 - Named library or internal design system
 - Reusable components or design tokens referenced directly in the Task List and Acceptance Criteria (`UI Primitives to Reuse`), or explicit `none — no shared UI library` when none exists
-- `Reference Parity`: 1–2 existing shipped sibling pages whose shell, header, spacing, and density the new view must match (cross-reference **Information Architecture / Navigation** for shell/route parity), or explicit `Reference Parity: none — <reason>` for greenfield first-page apps
+- `Reference Parity`: 1–2 existing shipped sibling pages whose shell, header, spacing, and density the new view must match (cross-reference **Information Architecture / Navigation** for shell/route parity), or explicit `Reference Parity: none — <reason>` for greenfield first-page apps. **Precedence:** when `design_fidelity: match` is declared, `Reference Parity` yields to `design_reference` for visual layout, typography, color, spacing, and shell—cite existing sibling pages for behavior only.
 - Storybook, Figma library, or component catalog linkage
 
 **Red flags:** "consistent UI", "use components", or "standard design" without naming the source; primitives mentioned only in prose without appearing in Task List/Acceptance Criteria; no `Reference Parity` sibling named (and no `none — <reason>` escape hatch). Rate missing `Reference Parity` or primitive-level Acceptance Criteria (without a greenfield escape hatch) as `FAIL` with severity `blocking`.
@@ -118,6 +118,26 @@ For each category, ask the question against the source document. Rate the answer
 - `verify: required` in plan frontmatter (with optional `verify_reason`) whenever introducing a new frontend route or top-level page, or explicit `verify: skipped` paired with a mandatory `verify_reason` if unattended worktrees cannot boot a dev stack
 
 **Red flags:** Linking a multi-milestone prototype without stating which sections/milestones are in scope vs. deferred; introducing a new frontend route or top-level page without `verify: required` (or `verify: skipped` + `verify_reason`). Rate missing milestone scoping or missing route verification declaration as `FAIL` with severity `blocking`.
+
+### 9. Design Fidelity
+
+**Question:** Does the PRD/plan set declare explicit visual intent (`ui_impact`, `design_reference`, `design_fidelity`), specify concrete `### Visual` `R-n` requirements when `major`, and preserve `major` visual intent into at least one atomic plan?
+
+**What to look for:**
+
+- Every UI-touching PRD declares `ui_impact: none | minor | major` in frontmatter
+- Redesigns, new-look initiatives, or prototype-linked PRDs are classified `ui_impact: major` (unless an explicit user override is recorded)
+- When `ui_impact: major`, `## Requirements` → `### Visual` contains concrete `R-n` requirements (typography, layout, color, spacing, emphasis, approved differences, and resolved project-rule conflicts) rather than delegating to prose
+- Local `design_reference` paths are tracked in git (not untracked scratch files), and frontmatter `design_reference` is canonical over body prose
+- Under a `ui_impact: major` PRD, at least one atomic plan declares `ui_impact: major` and traces the visual `R-n` IDs
+
+**Red flags (all rate `FAIL` with severity `blocking`):**
+
+- A UI-touching PRD omits `ui_impact`
+- A redesign or prototype-linked PRD is marked `ui_impact: minor` without an explicit user override
+- `ui_impact: major` lacks concrete `### Visual` `R-n` requirements or defers to vague prose (e.g., "see prototype", "governs look and flow")
+- An existing legacy page is named as the visual reference in a redesign
+- A `ui_impact: major` PRD's plan set has zero `ui_impact: major` plans tracing its visual `R-n` IDs
 
 ## Rating Scale
 
