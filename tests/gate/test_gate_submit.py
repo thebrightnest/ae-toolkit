@@ -1271,3 +1271,105 @@ class TestGateDispatcherRouting(unittest.TestCase):
             self.assertTrue(dest.is_file(), result.stderr)
             written = json.loads(dest.read_text(encoding="utf-8"))
             self.assertEqual(written["verdict"], "pass")
+
+
+class TestGateSubmitVisualStatus(unittest.TestCase):
+    """--visual-status flag in `aet gate submit` (R-10)."""
+
+    def _run(self, argv):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = gate.main(argv)
+        return rc, stdout.getvalue(), stderr.getvalue()
+
+    def test_gate_submit_persists_visual_status_flag(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            verify_dest = tmp / "verify.json"
+            qa_dest = tmp / "qa.json"
+            pytest_report = tmp / "report.json"
+            pytest_report.write_text(
+                json.dumps(
+                    {
+                        "test_command": "pytest tests/",
+                        "tests_total": 4,
+                        "tests_passed": 4,
+                        "tests_failed": 0,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            # Verify stage with --visual-status not-checked
+            with patch.dict(
+                os.environ,
+                {"AET_EVIDENCE_PATH": str(verify_dest), "AET_TASK_ID": "df-03"},
+                clear=True,
+            ):
+                rc, _out, err = self._run(
+                    [
+                        "submit",
+                        "--stage",
+                        "verify",
+                        "--verdict",
+                        "pass",
+                        "--visual-status",
+                        "not-checked",
+                        "--summary",
+                        "Smoke checks passed; visual fidelity not checked",
+                    ]
+                )
+            self.assertEqual(rc, 0, err)
+            verify_written = json.loads(verify_dest.read_text(encoding="utf-8"))
+            self.assertEqual(verify_written["verdict"], "pass")
+            self.assertEqual(verify_written["visual_status"], "not-checked")
+
+            # QA stage with --visual-status checked
+            with patch.dict(
+                os.environ,
+                {"AET_EVIDENCE_PATH": str(qa_dest), "AET_TASK_ID": "df-03"},
+                clear=True,
+            ):
+                rc, _out, err = self._run(
+                    [
+                        "submit",
+                        "--stage",
+                        "qa",
+                        "--verdict",
+                        "pass",
+                        "--from-pytest",
+                        str(pytest_report),
+                        "--visual-status",
+                        "checked",
+                        "--summary",
+                        "All tests and visual captures verified",
+                    ]
+                )
+            self.assertEqual(rc, 0, err)
+            qa_written = json.loads(qa_dest.read_text(encoding="utf-8"))
+            self.assertEqual(qa_written["verdict"], "pass")
+            self.assertEqual(qa_written["visual_status"], "checked")
+
+            # Invalid --visual-status value must be rejected with clear error
+            bad_dest = tmp / "bad.json"
+            with patch.dict(
+                os.environ,
+                {"AET_EVIDENCE_PATH": str(bad_dest), "AET_TASK_ID": "df-03"},
+                clear=True,
+            ):
+                rc, _out, err = self._run(
+                    [
+                        "submit",
+                        "--stage",
+                        "verify",
+                        "--verdict",
+                        "pass",
+                        "--visual-status",
+                        "bogus",
+                        "--summary",
+                        "Should fail validation",
+                    ]
+                )
+            self.assertNotEqual(rc, 0)
+            self.assertIn("visual_status", err)
+            self.assertFalse(bad_dest.exists())

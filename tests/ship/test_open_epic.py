@@ -541,6 +541,98 @@ class TestOpenEpic(unittest.TestCase):
         self.assertIn("pr_body_file", result.output + result.stderr)
         self.assertEqual(created_prs, [])
 
+    def test_ship_open_epic_aggregates_visual_verification_and_warns_on_unchecked_major_tasks(self):
+        """Epic PR aggregates visual verification across tasks and warns on unchecked major+match tasks."""
+        from aet import evidence as evidence_lib
+
+        branch_name = "feat/visual-epic"
+        self._branch(branch_name, "ui.txt", "ui\n", "feat(ui): update views")
+        (self.repo / ".agents" / "aet-config.json").write_text(
+            '{"validate_command": "true", "integration_mode": "single-pr"}\n', encoding="utf-8"
+        )
+        backend = create_backend(
+            queue_file=str(self.repo / ".agents" / "aet-queue"),
+            history_file=str(self.repo / ".agents" / "work-history.jsonl"),
+        )
+        self.addCleanup(backend.close)
+        backend.save(
+            [
+                {"id": "t-none", "state": "merged", "integration_branch": branch_name, "ui_impact": "none"},
+                {"id": "t-minor", "state": "merged", "integration_branch": branch_name, "ui_impact": "minor"},
+                {
+                    "id": "t-major-checked",
+                    "state": "merged",
+                    "integration_branch": branch_name,
+                    "spec": {
+                        "frontmatter": {
+                            "id": "t-major-checked",
+                            "ui_impact": "major",
+                            "design_fidelity": "match",
+                        }
+                    },
+                },
+                {
+                    "id": "t-major-unchecked",
+                    "state": "merged",
+                    "integration_branch": branch_name,
+                    "spec": {
+                        "frontmatter": {
+                            "id": "t-major-unchecked",
+                            "ui_impact": "major",
+                            "design_fidelity": "match",
+                            "verify": "skipped",
+                            "verify_reason": "headless container",
+                        }
+                    },
+                },
+            ]
+        )
+
+        reports = Path(self.tmpdir.name) / "reports"
+        evidence_lib.write_verdict(
+            "t-major-checked",
+            "verify",
+            {
+                "task_id": "t-major-checked",
+                "stage": "verified",
+                "skill": "aet-verify",
+                "verdict": "pass",
+                "visual_status": "checked",
+                "summary": "Captured desktop and mobile screenshots",
+                "generated_at": "2026-12-31T18:00:00Z",
+                "tree_hash": "tree1",
+                "artifacts": ["/tmp/checked-desktop.png"],
+            },
+            reports_root=reports,
+            worktree_dir=self.repo,
+        )
+
+        created_prs: list[dict] = []
+
+        def mock_create_pr(pr_base, title, body):
+            created_prs.append({"pr_base": pr_base, "title": title, "body": body})
+            return True, "https://github.com/example/repo/pull/301\n"
+
+        env = {
+            "AET_REPORTS_DIR": str(reports),
+            "AET_EVIDENCE_PATH_BATCH": "",
+            "AET_REPO_ROOT": str(self.repo),
+        }
+        with (
+            patch.object(ship, "_create_pr", side_effect=mock_create_pr),
+            patch.object(ship, "_find_existing_pr", return_value=None),
+            patch.dict(os.environ, env),
+        ):
+            result = run_typer(app, ["ship", "open-epic", branch_name], cwd=self.repo)
+
+        self.assertEqual(result.exit_code, 0, result.output + result.stderr)
+        self.assertEqual(len(created_prs), 1)
+        body = created_prs[0]["body"]
+        self.assertIn("## Visual Verification", body)
+        self.assertIn("/tmp/checked-desktop.png", body)
+        self.assertIn("⚠️ Visual Fidelity Not Checked — Human Visual Review Required", body)
+        self.assertIn("t-major-unchecked", body)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -779,18 +779,157 @@ def _generate_changelog_entry(subjects: list[str], spec: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _load_verify_evidence(task_id: Optional[str]) -> Optional[dict[str, Any]]:
-    """Load the task's verify.json if present and valid JSON; fail open otherwise."""
+def _load_stage_evidence(task_id: Optional[str], kind: str) -> Optional[dict[str, Any]]:
+    """Load a task's stage evidence JSON if present and valid; fail open otherwise."""
     if not task_id:
         return None
     try:
-        path = evidence.evidence_path(task_id, "verify")
+        path = evidence.evidence_path(task_id, kind)
         if not path.is_file():
             return None
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else None
     except Exception:
         return None
+
+
+def _load_verify_evidence(task_id: Optional[str]) -> Optional[dict[str, Any]]:
+    """Load the task's verify.json if present and valid JSON; fail open otherwise."""
+    return _load_stage_evidence(task_id, "verify")
+
+
+def _collect_task_visual_status(task_id: Optional[str], meta: dict[str, Any]) -> dict[str, Any]:
+    """Collect visual verification status and captured artifact paths for a task."""
+    verify_data = _load_stage_evidence(task_id, "verify")
+    qa_data = _load_stage_evidence(task_id, "qa")
+    if qa_data and qa_data.get("skill") != "aet-qa" and qa_data.get("stage") != "qa-complete":
+        qa_data = None
+
+    ui_impact = meta.get("ui_impact")
+    design_fidelity = meta.get("design_fidelity")
+    verify_mode = meta.get("verify")
+    verify_reason = meta.get("verify_reason")
+
+    visual_status: Optional[str] = None
+    for payload in (verify_data, qa_data):
+        if payload and payload.get("visual_status") in ("checked", "not-checked"):
+            visual_status = payload["visual_status"]
+            break
+
+    artifacts: list[str] = []
+    seen: set[str] = set()
+    for payload in (verify_data, qa_data):
+        if payload and isinstance(payload.get("artifacts"), list):
+            for item in payload["artifacts"]:
+                if isinstance(item, str) and item.strip() and item.strip() not in seen:
+                    cleaned = item.strip()
+                    seen.add(cleaned)
+                    artifacts.append(cleaned)
+
+    is_major = ui_impact == "major"
+    needs_warning = (
+        is_major
+        and design_fidelity == "match"
+        and (visual_status == "not-checked" or verify_mode == "skipped" or not artifacts)
+    )
+    return {
+        "task_id": task_id or "task",
+        "ui_impact": ui_impact,
+        "design_fidelity": design_fidelity,
+        "verify": verify_mode,
+        "verify_reason": verify_reason,
+        "visual_status": visual_status,
+        "artifacts": artifacts,
+        "relevant": is_major or visual_status is not None,
+        "needs_warning": needs_warning,
+    }
+
+
+def _render_visual_verification_section(entries: list[dict[str, Any]], include_task_id: bool = False) -> list[str]:
+    """Render the `## Visual Verification` PR body section for relevant tasks."""
+    relevant = [e for e in entries if e["relevant"]]
+    if not relevant:
+        return []
+
+    lines: list[str] = ["## Visual Verification", ""]
+    unchecked = [e for e in relevant if e["needs_warning"]]
+    if unchecked:
+        lines.append("⚠️ Visual Fidelity Not Checked — Human Visual Review Required")
+        if include_task_id:
+            names = ", ".join(f"`{e['task_id']}`" for e in unchecked)
+            lines.append(f"- Unchecked `major` + `match` tasks: {names}")
+        lines.append("")
+
+    any_artifacts = False
+    for entry in relevant:
+        details: list[str] = []
+        if entry.get("ui_impact"):
+            details.append(f"ui_impact={entry['ui_impact']}")
+        if entry.get("design_fidelity"):
+            details.append(f"design_fidelity={entry['design_fidelity']}")
+        if entry.get("visual_status"):
+            details.append(f"visual_status={entry['visual_status']}")
+        if entry.get("verify") == "skipped":
+            reason = entry.get("verify_reason")
+            details.append(f"verify=skipped ({reason})" if reason else "verify=skipped")
+
+        prefix = f"- **`{entry['task_id']}`**" if include_task_id else "- **Status:**"
+        lines.append(f"{prefix} {', '.join(details)}" if details else prefix)
+        for artifact in entry["artifacts"]:
+            any_artifacts = True
+            lines.append(f"  - `{artifact}`" if include_task_id else f"- `{artifact}`")
+
+    if any_artifacts:
+        lines.append("")
+        lines.append(
+            "> Note: Local capture paths under `~/.aet/reports/...` are not uploaded "
+            "automatically; attach screenshots to this PR for remote GitHub review."
+        )
+    lines.append("")
+    return lines
+
+
+def _epic_tasks_for_branch(backend: Any, repo_root: Path, branch: str) -> list[dict[str, Any]]:
+    """Return deduplicated queue/history task records belonging to ``branch``."""
+    if backend is None:
+        return []
+    try:
+        data = backend.load()
+        if isinstance(data, dict):
+            raw_tasks = list(data.get("queue", [])) + list(data.get("history", []))
+        elif isinstance(data, list):
+            raw_tasks = data
+        else:
+            raw_tasks = []
+    except Exception:
+        return []
+
+    seen: set[str] = set()
+    matched: list[dict[str, Any]] = []
+    for task in raw_tasks:
+        if not isinstance(task, dict):
+            continue
+        tid = task.get("id")
+        if not isinstance(tid, str) or tid in seen:
+            continue
+        if task.get("integration_branch") != branch:
+            continue
+        seen.add(tid)
+        merged: dict[str, Any] = {}
+        plan_file = task.get("plan_file")
+        if isinstance(plan_file, str) and plan_file:
+            plan_path = Path(plan_file) if Path(plan_file).is_absolute() else repo_root / plan_file
+            if plan_path.is_file():
+                try:
+                    merged.update(plan_parser.parse_frontmatter(plan_path))
+                except Exception:
+                    pass
+        spec = task.get("spec")
+        if isinstance(spec, dict) and isinstance(spec.get("frontmatter"), dict):
+            merged.update(spec["frontmatter"])
+        merged.update(task)
+        matched.append(merged)
+    return matched
 
 
 def _build_pr_body(
@@ -817,6 +956,10 @@ def _build_pr_body(
         parts.append("")
 
     resolved_task_id = task_id or spec.get("frontmatter", {}).get("id") or spec.get("id")
+    frontmatter = spec.get("frontmatter") if isinstance(spec.get("frontmatter"), dict) else {}
+    visual_entry = _collect_task_visual_status(resolved_task_id, frontmatter)
+    parts.extend(_render_visual_verification_section([visual_entry], include_task_id=False))
+
     verify_data = _load_verify_evidence(resolved_task_id)
     if verify_data:
         parts.append("## Verification Evidence")
@@ -1165,6 +1308,13 @@ def cmd_open_epic(args: SimpleNamespace) -> int:
         subjects = _commit_subjects(result.pr_base, feature_branch=branch)
         spec = {"frontmatter": {"id": branch}, "title": title}
         body = _generate_changelog_entry(subjects, spec)
+
+    epic_tasks = _epic_tasks_for_branch(backend, repo_root, branch)
+    if epic_tasks:
+        visual_entries = [_collect_task_visual_status(t.get("id"), t) for t in epic_tasks]
+        visual_lines = _render_visual_verification_section(visual_entries, include_task_id=True)
+        if visual_lines:
+            body = body.rstrip() + "\n\n" + "\n".join(visual_lines)
 
     print("Creating PR...")
     ok, output = _create_pr(result.pr_base, title, body)

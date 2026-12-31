@@ -289,6 +289,7 @@ def _build_payload(
     task_id: str,
     test_command: str | None,
     artifacts: list[str] | None = None,
+    visual_status: str | None = None,
 ) -> dict[str, Any]:
     """Construct a verdict record from CLI builder options."""
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -318,6 +319,11 @@ def _build_payload(
             record["artifacts"] = cleaned_artifacts
     elif stage == "guard_refused":
         record["detail"] = summary or ""
+
+    if visual_status is not None:
+        if stage not in ("qa", "verify"):
+            raise ValueError("--visual-status is only valid for 'qa' and 'verify' stages")
+        record["visual_status"] = visual_status
 
     return record
 
@@ -368,6 +374,7 @@ def _submit(args: argparse.Namespace) -> int:
                 task_id=task_id,
                 test_command=getattr(args, "test_command", None),
                 artifacts=list(getattr(args, "artifact", None) or []),
+                visual_status=getattr(args, "visual_status", None),
             )
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             backend.close()
@@ -558,6 +565,11 @@ def submit(
         "--artifact",
         help="Verification artifact path (verify builder mode; repeatable)",
     ),
+    visual_status: str | None = typer.Option(
+        None,
+        "--visual-status",
+        help="Visual verification status for qa/verify verdicts: checked or not-checked",
+    ),
 ) -> None:
     """Validate and write a stage verdict.
 
@@ -573,6 +585,7 @@ def submit(
         divergence=divergence,
         test_command=test_command,
         artifact=artifact,
+        visual_status=visual_status,
     )
     rc = _submit(args)
     raise typer.Exit(rc)

@@ -721,5 +721,110 @@ class TestShipOpenIntegration(unittest.TestCase):
         self.assertNotIn("--force-with-lease", push_cmds[0])
 
 
+class TestBuildPrBodyVisualVerification(unittest.TestCase):
+    """Visual verification surfacing in `_build_pr_body` (R-12, R-13)."""
+
+    def _evidence_for(self, verify_path: Path | None, qa_path: Path | None = None):
+        def _resolve(task_id: str, kind: str, **kwargs):
+            if kind == "verify" and verify_path is not None:
+                return verify_path
+            if kind == "qa" and qa_path is not None:
+                return qa_path
+            return Path("/nonexistent") / f"{kind}.json"
+
+        return _resolve
+
+    def test_ship_open_renders_visual_verification_evidence_for_major_match(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            verify_path = tmp / "verify.json"
+            verify_path.write_text(
+                json.dumps(
+                    {
+                        "task_id": "ui-01",
+                        "stage": "verified",
+                        "skill": "aet-verify",
+                        "verdict": "pass",
+                        "visual_status": "checked",
+                        "summary": "Captured desktop and mobile screenshots",
+                        "generated_at": "2026-12-31T18:00:00Z",
+                        "tree_hash": "abc",
+                        "artifacts": [
+                            "~/.aet/reports/app/main/ui-01/desktop.png",
+                            "~/.aet/reports/app/main/ui-01/mobile.png",
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            spec = {
+                "frontmatter": {
+                    "id": "ui-01",
+                    "ui_impact": "major",
+                    "design_fidelity": "match",
+                },
+                "title": "Redesign dashboard",
+            }
+            stack = ship.StackInfo(trunk_ref="origin/main", base_ref="origin/main", parent=None, position=None)
+            with patch.object(evidence, "evidence_path", side_effect=self._evidence_for(verify_path)):
+                body = ship._build_pr_body(spec, stack, [], "## Changes\n", task_id="ui-01")
+
+        self.assertIn("## Visual Verification", body)
+        self.assertIn("~/.aet/reports/app/main/ui-01/desktop.png", body)
+        self.assertIn("~/.aet/reports/app/main/ui-01/mobile.png", body)
+        self.assertIn("~/.aet/reports/", body)
+        self.assertNotIn("Visual Fidelity Not Checked", body)
+
+    def test_ship_open_renders_not_checked_warning_when_verify_skipped_or_not_checked(self):
+        cases = [
+            (
+                "visual_status_not_checked",
+                {"id": "ui-02", "ui_impact": "major", "design_fidelity": "match"},
+                {"visual_status": "not-checked", "artifacts": []},
+            ),
+            (
+                "verify_skipped",
+                {
+                    "id": "ui-02",
+                    "ui_impact": "major",
+                    "design_fidelity": "match",
+                    "verify": "skipped",
+                    "verify_reason": "no display server",
+                },
+                None,
+            ),
+            (
+                "no_captures",
+                {"id": "ui-02", "ui_impact": "major", "design_fidelity": "match"},
+                {"visual_status": "checked", "artifacts": []},
+            ),
+        ]
+        stack = ship.StackInfo(trunk_ref="origin/main", base_ref="origin/main", parent=None, position=None)
+        for label, fm, verify_overrides in cases:
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    verify_path = None
+                    if verify_overrides is not None:
+                        verify_path = Path(tmpdir) / "verify.json"
+                        payload = {
+                            "task_id": "ui-02",
+                            "stage": "verified",
+                            "skill": "aet-verify",
+                            "verdict": "pass",
+                            "summary": "Smoke checks passed",
+                            "generated_at": "2026-12-31T18:00:00Z",
+                            "tree_hash": "abc",
+                            **verify_overrides,
+                        }
+                        verify_path.write_text(json.dumps(payload), encoding="utf-8")
+
+                    spec = {"frontmatter": fm, "title": "Redesign settings"}
+                    with patch.object(evidence, "evidence_path", side_effect=self._evidence_for(verify_path)):
+                        body = ship._build_pr_body(spec, stack, [], "## Changes\n", task_id="ui-02")
+
+                self.assertIn("## Visual Verification", body)
+                self.assertIn("⚠️ Visual Fidelity Not Checked — Human Visual Review Required", body)
+
+
 if __name__ == "__main__":
     unittest.main()

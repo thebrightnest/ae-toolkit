@@ -89,6 +89,7 @@ SCHEMAS: dict[str, dict[str, type]] = {
 }
 
 VALID_VERDICTS = {"pass", "fail"}
+VALID_VISUAL_STATUSES = {"checked", "not-checked"}
 
 PLACEHOLDER_SUMMARIES: frozenset[str] = frozenset(
     {
@@ -255,6 +256,19 @@ def validate_verdict(record: dict[str, Any], kind: str) -> None:
         if cleaned.lower() in PLACEHOLDER_SUMMARIES:
             raise VerdictValueError(
                 f"summary must be a real attestation, got placeholder {summary!r}"
+            )
+
+    if kind in ("qa", "verify") and "visual_status" in record:
+        visual_status = record["visual_status"]
+        if not isinstance(visual_status, str):
+            raise VerdictValidationError(
+                f"Key 'visual_status' for {kind!r} verdict must be str, "
+                f"got {type(visual_status).__name__}"
+            )
+        if visual_status not in VALID_VISUAL_STATUSES:
+            raise VerdictValueError(
+                f"visual_status must be one of {sorted(VALID_VISUAL_STATUSES)}, "
+                f"got {visual_status!r}"
             )
 
     if kind == "verify" and "artifacts" in record:

@@ -236,3 +236,28 @@ class TestGateSubmitSubstanceRefusal(unittest.TestCase):
                 )
             self.assertEqual(rc, 0, f"Gate submit failed: {out} {err}")
             self.assertTrue(dest.exists(), "Verdict file should have been written")
+
+
+class TestVisualStatusValidation(unittest.TestCase):
+    """Optional visual_status validation on qa and verify verdicts (R-10)."""
+
+    def test_verify_and_qa_verdicts_accept_valid_visual_status_and_reject_invalid(self):
+        for kind, builder in (("qa", _valid_qa_record), ("verify", _valid_verify_record)):
+            # Backward compatibility: omitting visual_status remains valid.
+            evidence.validate_verdict(builder(), kind)
+
+            for status in ("checked", "not-checked"):
+                with self.subTest(kind=kind, visual_status=status):
+                    evidence.validate_verdict(builder(visual_status=status), kind)
+
+            for bad_value in ("unknown", "", "passed", "skipped"):
+                with self.subTest(kind=kind, bad_value=bad_value):
+                    with self.assertRaises(evidence.VerdictValueError):
+                        evidence.validate_verdict(builder(visual_status=bad_value), kind)
+
+            with self.subTest(kind=kind, bad_type=123):
+                with self.assertRaises(evidence.VerdictValidationError):
+                    evidence.validate_verdict(builder(visual_status=123), kind)
+
+        # VALID_VERDICTS must remain strictly {"pass", "fail"}.
+        self.assertEqual(evidence.VALID_VERDICTS, {"pass", "fail"})
