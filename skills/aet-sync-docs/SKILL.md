@@ -38,11 +38,13 @@ Compare the original plan against what was actually built, and update the PRD ac
    - Which were changed (different approach, narrowed scope, added edge cases)?
    - Which were added (unplanned work that appeared)?
    - Which were dropped (out of scope or deferred)?
-4. If **no meaningful divergences** (diff matches plan within naming/organization tolerance):
+   - **When `ui_impact: major`:** inspect the diff, any saved captures in `~/.aet/reports/{slug}/{task-id}/evidence/`, and QA/review handoffs to classify each `### Visual` `R-n` requirement as `met`, `changed`, or `not-checked` (e.g., when no captures or visual inspection occurred).
+4. If **no meaningful divergences** (diff matches plan within naming/organization tolerance, and for `ui_impact: major` plans all `### Visual` `R-n` requirements are `met`):
    - Skip Divergence Summary
-   - Only update stages (step 6)
+   - Only update stages (step 7)
    - Print: `"✓ No divergences found — plan matches implementation."`
-5. If **divergences found**, append a `## Divergence Summary` section to the PRD:
+   - Never emit `"No divergences found"` when `ui_impact: major` and any `### Visual` `R-n` requirement is `changed` or `not-checked`.
+5. If **divergences found** (or any `### Visual` `R-n` requirement is `changed` or `not-checked`), append a `## Divergence Summary` section to the PRD:
 
    ```markdown
    ## Divergence Summary
@@ -60,6 +62,10 @@ Compare the original plan against what was actually built, and update the PRD ac
    ### Deferred
 
    - {Task}: {what was deferred and when it might be addressed}
+
+   ### Visual Requirements (when `ui_impact: major`)
+
+   - {R-n}: `met` | `changed` | `not-checked` — {evidence or reason}
    ```
 
 6. Record per-task outcomes in the PRD's Divergence Summary, not in plan.md:

@@ -14,6 +14,13 @@ Run this pre-flight whenever `## Files to Modify` (or the task's diff scope) tou
 
 Skip this pre-flight for backend-only, CLI-only, or pure-documentation tasks.
 
+## Two-Axis Authority Precedence
+
+When a plan declares `ui_impact`, resolve conflicts between design artifacts, design tokens, and existing pages using two separate axes:
+
+- **Looks (layout, typography, color, spacing, emphasis):** `design_reference` (when `design_fidelity: match`) > `DESIGN.md` > existing sibling pages.
+- **Features (behavior, data, interactions, routes):** PRD feature requirements win. Features absent from `design_reference` are added in the design reference's visual style without reverting to legacy sibling layouts.
+
 ## Checklist
 
 ### 1. Discover Design-System Docs & Project Instructions
@@ -37,23 +44,30 @@ Locate and read the project's shared UI primitive barrel/index (for example `src
 
 Read the sibling page(s) named under `Reference Parity` in the plan's UI/Renderer section:
 
-- Inspect how the sibling composes its outer shell, page header component, container max-width, spacing rhythm, and information density.
+- When `design_fidelity` is `match`, inspect sibling pages for behavior and interaction conventions only — visual layout, typography, color, and spacing follow `design_reference` and the PRD's `### Visual` `R-n` requirements.
+- Otherwise (`ui_impact: minor` or `design_fidelity: direction`), inspect how the sibling composes its outer shell, page header component, container max-width, spacing rhythm, and information density.
 - If `Reference Parity` is omitted from the plan, read one shipped sibling page in the same navigation group.
 - If the plan explicitly declares `Reference Parity: none — <reason>` (e.g., greenfield first-page app), skip sibling reading and note the declared reason.
 
-### 4. Read In-Scope Prototype Sections Only
+### 4. Inspect `design_reference` & Capture Evidence
 
-When the plan links a `Design Reference` prototype (such as a multi-thousand-line HTML prototype):
+When the plan links a `design_reference` (frontmatter `design_reference` is canonical and supersedes prose `Design Reference` lines):
 
-- **Do not** load the entire prototype file into context.
-- Search for the section heading, route, or component anchor matching the current task's in-scope milestone, and read only those targeted line ranges.
+- **Do not** load whole multi-thousand-line HTML prototypes as raw text into context. Search for the section heading, route, or component anchor matching the current task's in-scope milestone, and read only targeted line ranges.
 - Respect the plan's explicit in-scope vs. deferred boundary; do not implement deferred sections.
+- If a local `design_reference` path is missing in the worktree (e.g., untracked), flag the missing reference explicitly instead of silently falling back to legacy sibling styling.
+- **For `ui_impact: major` + `design_fidelity: match`:**
+  1. Open `design_reference` in a browser (when browser tooling is available) to inspect the rendered look.
+  2. Build the UI, then—when the app can boot locally—capture both the design reference and the built page into the canonical per-task evidence directory `~/.aet/reports/{slug}/{task-id}/evidence/` (respecting `AET_REPORTS_DIR` if set) as `builder-reference-*.png` and `builder-built-*.png`.
+  3. Compare the built captures against `design_reference` and each `### Visual` `R-n` requirement, fixing any discrepancies before handoff so `aet-review` and `aet-sync-docs` can inspect the captures prior to `aet-verify`.
 
 ### 5. Record Pre-Flight Findings in Handoff
 
 After completing implementation, record:
 
+- Whether `design_reference` was inspected and how (browser render, targeted section read, or unavailable with reason)
+- Paths to any saved captures (`builder-reference-*.png`, `builder-built-*.png`) under `~/.aet/reports/{slug}/{task-id}/evidence/`
 - Which UI primitives were reused (or `"no shared UI library detected"`)
 - Which `Reference Parity` sibling page(s) and design docs were inspected
 
-Include both in the final implementation summary and in `aet handoff append --decision "..."` so `aet-qa` and `aet-review` inherit the context.
+Include all of these in the final implementation summary and in `aet handoff append --decision "..."` so `aet-qa`, `aet-review`, and `aet-sync-docs` inherit the context.

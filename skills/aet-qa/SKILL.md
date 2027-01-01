@@ -57,6 +57,7 @@ Run tiered automated validation.
    - Navigate through critical user flows
    - Fill forms, click buttons, verify state changes
    - Capture screenshots for visual regression
+   - **When `ui_impact: major` and `design_fidelity: match`:** capture both desktop and mobile viewports into `~/.aet/reports/{slug}/{task-id}/evidence/` (respecting `AET_REPORTS_DIR` if set) and compare against `design_reference` and each `### Visual` `R-n` requirement. If the model cannot inspect images directly, run a headless DOM / computed-style comparison script while still saving the screenshots for human review. If an unattended worktree cannot boot the app or browser tooling is unavailable, record the reason instead of emitting an unmarked `pass` (see step 11).
 7. For any bug found:
    - Fix the bug in source
    - Generate a regression test that would have caught it
@@ -100,10 +101,16 @@ Use builder mode, which constructs the payload in code:
 
 ```bash
 aet gate submit --stage qa --verdict <pass|fail> \
-  --summary "<one line>" --from-pytest <report.json>
+  --summary "<one line>" --from-pytest <report.json> \
+  [--visual-status <checked|not-checked>]
 ```
 
 `--from-pytest` accepts a `pytest-json-report` file, or a scratch JSON object you write yourself with four keys — `test_command`, `tests_total`, `tests_passed`, `tests_failed`. Builder mode stamps every other schema field itself, so nothing here has to track the `qa` schema. It needs `AET_TASK_ID`, which orchestrated sessions already have.
+
+For `ui_impact: major` + `design_fidelity: match` tasks, never emit a plain `pass` without `--visual-status` when captures were not taken:
+
+- Pass `--visual-status checked` when desktop/mobile visual captures were taken and checked against `design_reference` + `### Visual` `R-n` requirements.
+- If an unattended worktree cannot boot the app (or browser capture is unavailable), pass `--verdict pass --visual-status not-checked --summary "Visual fidelity not checked — <reason>"`.
 
 The `--summary` must be a substantive one-line attestation of what was verified; empty strings, whitespace, and placeholder values (e.g. `pending`, `todo`, `tbd`, `placeholder`, `n/a`, `none`, `null`, `wip`) are refused by `validate_verdict`.
 

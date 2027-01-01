@@ -308,8 +308,15 @@ blocked_by:
 - `blocked_by` is the authoritative dependency list; prose dependency sections are ignored by `aet queue sync`.
 - `size` is the S/M/L complexity label from the guardrail model.
 - `stage` lives only in the task record, never in plan frontmatter.
+- **Design-fidelity keys (ADR-091):** PRDs and atomic plans declare flat `ui_impact: none | minor | major`, plus `design_reference` (tracked repo-relative path, list of paths, or URL) and `design_fidelity: match | direction` when `ui_impact: major`. `design_fidelity: match` requires `design_reference`.
 
-`aet queue sync` validates the contract and fails closed on missing or duplicate IDs, unknown blockers, mismatched filenames, or invalid size values.
+`aet queue sync` validates the contract and fails closed on missing or duplicate IDs, unknown blockers, mismatched filenames, invalid size values, or invalid design-fidelity keys.
+
+### Design Fidelity Contract (ADR-091)
+
+- **`### Visual` requirements:** For `ui_impact: major` PRDs, visual requirements live inside `## Requirements` under `### Visual` using standard `R-n` IDs so `aet plans lint` and `plan_validate._requirements_rids()` validate coverage uniformly.
+- **Two-axis authority precedence:** Looks follow `design_reference` (when `design_fidelity: match`) > `DESIGN.md` > existing sibling pages. Features follow PRD feature requirements; features absent from `design_reference` are added in the design's visual style without reverting to legacy sibling layouts.
+- **`visual_status` verdict contract:** `qa` and `verify` verdicts accept `--visual-status checked|not-checked` (`VALID_VERDICTS` remains `{"pass", "fail"}`), storing captures under `~/.aet/reports/{slug}/{task-id}/evidence/`. Tasks with `visual_status: not-checked` (or `verify: skipped` on `major` + `match`) may integrate into an epic branch during `aet run`, and `aet ship open` / `aet ship open-epic` emit `## Visual Verification` (or `⚠️ Visual Fidelity Not Checked — Human Visual Review Required`) before merge to trunk.
 
 ## SKILL.md Format
 

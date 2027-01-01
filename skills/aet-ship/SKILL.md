@@ -40,8 +40,16 @@ A bare task id given to `aet ship`, `aet ship gate`, `aet ship open`, or `aet sh
 2. Rebase verification of the resolved feature branch against trunk.
 3. Clean working tree check in the resolved workspace.
 4. Pre-integration validation check via `pre_integration_check` inside the resolved workspace, skipping execution if the working tree matches an existing passing `batch` verdict or recorded `qa` verdict (`SKIP`), running `lint_command` if only non-code paths changed (`LINT_ONLY`), or running `validate_command` (`RUN`, defaulting to `make validate`).
-5. **Verify evidence check**: If the workflow requires a `verify` evidence kind (such as for `critical` tasks), checks for a passing `verify` verdict via `gate.verdict_status`. Other evidence kinds are enforced in-run by their respective stage gates and are not re-checked at ship.
+5. **Verify evidence check**: If the workflow requires a `verify` evidence kind (such as for `critical` tasks or `verify: required` plans), checks for a passing `verify` verdict via `gate.verdict_status`. Other evidence kinds are enforced in-run by their respective stage gates and are not re-checked at ship.
 6. Scope audit and commit count checks against the resolved feature branch and declared files in the plan spec.
+
+### Visual Verification & Epic-Safe Merge Policy
+
+When any included task declares `ui_impact: major`, both `aet ship open` and `aet ship open-epic` inspect task frontmatter (`ui_impact`, `design_fidelity`, `verify`, `verify_reason`) plus recorded `verify.json` / `qa.json` verdicts (`visual_status`, `artifacts`) and automatically emit a `## Visual Verification` section in the PR body:
+
+- **With captures:** lists captured evidence artifact filenames and local paths under `~/.aet/reports/...` (with a reminder to attach or paste screenshots when reviewing remotely on GitHub).
+- **Without captures / `not-checked` / `verify: skipped`:** emits a prominent `⚠️ Visual Fidelity Not Checked — Human Visual Review Required` callout listing each affected task and its reason whenever any `major` + `match` task has `visual_status == "not-checked"`, `verify == "skipped"`, or no visual captures.
+- **Epic-safe merge policy:** tasks with `visual_status: not-checked` (or `verify: skipped` on `ui_impact: major` + `design_fidelity: match`) may still integrate into their epic integration branch during `aet run` so autonomous batches do not stall, **but** human acknowledgement is required before the single-task or epic PR merges to trunk.
 
 ### Pre-Stage Commit Count Validation
 
@@ -110,7 +118,7 @@ aet ship close FEAT-001 --target-branch feat/epic-name
 
 `aet ship open-epic <branch>` finds the PRDs in `docs/prds/` whose resolved
 branch equals `<branch>`. The PR title is the PRD frontmatter `pr_title`, else
-the PRD H1 without its `PRD: ` prefix, else the branch name. The PR body is the
+the PRD H1 without its `"PRD: "` prefix, else the branch name. The PR body is the
 file named by the PRD frontmatter `pr_body_file`, resolved inside the repository
 root; without it, the body lists the branch commit subjects. The command refuses
 when two PRDs on the branch declare different `pr_title` or `pr_body_file`

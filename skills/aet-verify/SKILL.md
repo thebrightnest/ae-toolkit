@@ -86,7 +86,9 @@ Exercise the changed flow in the running system and capture observed evidence.
 2. Choose the verification tool based on project type and availability:
 
    - **API / backend change** — `curl` or HTTP client; capture response body and status code
-   - **Web UI change** — headless browser (Playwright preferred) to capture a desktop screenshot in the local dev stack; discover and read `DESIGN.md` (or equivalent) and project design/interface instructions (`AGENTS.md`, `.agents/reference/`, linked design docs), then compare visual parity against a `Reference Parity` sibling route. If the agent cannot inspect images directly, run a headless DOM / computed-style comparison script against the sibling route (checking shared header component, container max-width, primitive classes, and `focus-visible` styles)
+   - **Web UI change** — apply the two-axis authority precedence (looks: `design_reference` when `design_fidelity: match` > `DESIGN.md` > existing sibling pages; features: PRD feature requirements win). Use a headless browser (Playwright preferred) in the local dev stack:
+     - **When `ui_impact: major` + `design_fidelity: match`:** capture **both desktop and mobile viewports** into `~/.aet/reports/{slug}/{task-id}/evidence/` and compare against `design_reference` and each `### Visual` `R-n` requirement. If the model cannot inspect images directly, run a headless DOM / computed-style comparison script against `design_reference` and `### Visual` `R-n` requirements while still saving desktop and mobile screenshots for human review.
+     - **When `ui_impact: minor` or `design_fidelity: direction`:** capture a desktop screenshot, read `DESIGN.md` and project design instructions (`AGENTS.md`, `.agents/reference/`, linked design docs), and compare visual parity against `### Visual` `R-n` requirements (if `major`) or a `Reference Parity` sibling route (with DOM/computed-style fallback if non-vision).
    - **CLI change** — run the command and capture stdout/stderr
    - **Library / module change** — write a small integration script that imports the module and exercises the public API; capture output
 
@@ -120,20 +122,22 @@ Exercise the changed flow in the running system and capture observed evidence.
    ```
    aet gate submit --stage verify --verdict <pass|fail> \
      --artifact <path-to-artifact> \
+     [--visual-status <checked|not-checked>] \
      --summary "<what was exercised, one line>"
    ```
 
    Pass `--artifact` (repeatable) for each captured evidence file under `~/.aet/reports/{slug}/{task-id}/evidence/`.
+   For `ui_impact: major` + `design_fidelity: match`, pass `--visual-status checked` when desktop and mobile captures were verified against `design_reference` and `### Visual` `R-n` requirements. Never emit a plain `pass` without `--visual-status` when captures were not taken.
    The output path is in `$AET_EVIDENCE_PATH` (or `$AET_EVIDENCE_PATH_VERIFY` in
    a grouped session). Point the summary at what was exercised and verified.
    The summary must be a substantive attestation; empty strings, whitespace, and
    placeholder values (e.g. `pending`, `todo`, `tbd`, `placeholder`, `n/a`,
    `none`, `null`, `wip`) are refused by `validate_verdict`.
 
-7. If evidence capture fails (visual drift, flow crashes, unexpected result, or inability to boot/render the route in an unattended worktree):
-   - Because `verify` runs **after** `aet-review`, `aet-cso`, and `aet-sync-docs`, **do not** edit source code in place after review
-   - Submit `--verdict fail` with concrete findings (or the boot/capture blocker in an unattended run) and any captured `--artifact` paths, then **stop**
-   - Never submit an unverifiable `pass` when capture fails or the dev stack cannot start
+7. If evidence capture fails or cannot run:
+   - **Visual drift, flow crash, or unexpected result:** because `verify` runs **after** `aet-review`, `aet-cso`, and `aet-sync-docs`, **do not** edit source code in place after review. Submit `--verdict fail` (with `--visual-status checked` if visual capture ran) with concrete findings and any captured `--artifact` paths, then **stop**.
+   - **Unattended worktree cannot boot the app or render the route** (and the plan did not set `verify: skipped`): do **not** crash or emit an unmarked `pass`. Submit `--verdict pass --visual-status not-checked --summary "Visual fidelity not checked — <reason>"` so `aet-ship` surfaces `⚠️ Visual Fidelity Not Checked — Human Visual Review Required` on the PR.
+   - Never submit a plain `pass` without `--visual-status` when capture fails or the dev stack cannot start.
 
 ### `reproduction`
 
