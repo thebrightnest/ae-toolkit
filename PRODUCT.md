@@ -4,9 +4,9 @@ An integrated agentic engineering system. Skills are directories of instructions
 
 ---
 
-## Current Version: 1.27.0
+## Current Version: 1.28.0
 
-Last updated: 2026-12-24
+Last updated: 2027-01-02
 
 ---
 
@@ -16,16 +16,16 @@ Last updated: 2026-12-24
 
 Turn ideas into actionable, validated plans.
 
-- **aet-plan** — PRD creation with 4-digit zero-padded sequential numbering (`{seq}-{feature}-prd.md`), goal clarification, optional cross-provider second-opinion PRD review (`aet plan review-prd`) before human approval, atomic `plan.md` generation (including a UI Parity Contract with reference parity, primitive-level acceptance criteria, prototype milestone scoping, and `verify: required` for new frontend routes), and a `validate` command that checks plans against structure, scope, dependency, and traceability rules. Requirement coverage counts the work already finished for the same PRD, so a plan is only asked to trace what nobody has delivered yet, and each result names how many plans it checked and against what.
+- **aet-plan** — PRD creation with 4-digit zero-padded sequential numbering (`{seq}-{feature}-prd.md`), goal clarification, explicit visual-intent declarations (`ui_impact`, `design_reference`, `design_fidelity`, and `### Visual` requirements), optional cross-provider second-opinion PRD review (`aet plan review-prd`) before human approval, atomic `plan.md` generation (including flat per-plan design-fidelity keys, reference parity, primitive-level acceptance criteria, prototype milestone scoping, and `verify: required` for major UI work and new frontend routes), and a `validate` command that checks plans against structure, scope, dependency, and traceability rules. Requirement coverage counts the work already finished for the same PRD, so a plan is only asked to trace what nobody has delivered yet, and each result names how many plans it checked and against what.
 - **aet-plan upgrade planning** — Dependency and framework upgrades are planned through `aet-plan`'s upgrade-planning reference: breaking-change inventory with search evidence, risk ratings, and a critical-class plan with smoke before and after the bump.
 - **aet-pipeline-plan** — End-to-end planning pipeline that runs discovery, PRD authoring with optional second-opinion review and human approval before story breakdown, planning, and scope validation in sequence, routing newly authored plans directly through `docs/plans/active/`.
-- **aet-validate-scope** — Stress-test plans against the existing domain model, terminology, and documented decisions, including a UI Coverage Lens that enforces reference parity, primitive-level acceptance criteria, prototype milestone scoping, and visual verification on new frontend routes.
+- **aet-validate-scope** — Stress-test plans against the existing domain model, terminology, and documented decisions, including a UI Coverage Lens that enforces design-fidelity contracts (`ui_impact`, `design_reference`, `design_fidelity`, and `### Visual` requirements), reference parity, primitive-level acceptance criteria, prototype milestone scoping, and visual verification on major UI plans and new frontend routes.
 
 ### Execution Skills
 
 Run plans with isolation, quality gates, and traceability.
 
-- **aet-implement** — Fresh-session implementation from an approved `plan.md`, including a UI pre-flight inventory of design-system tokens, shared primitives, and reference pages before modifying frontend files. The tests it runs are chosen from what the change actually touches, derived from the code rather than a list somebody has to keep up to date, and it falls back to the whole suite whenever the change cannot be narrowed safely.
+- **aet-implement** — Fresh-session implementation from an approved `plan.md`, including a UI pre-flight inventory of design-system tokens, shared primitives, and visual authority (prioritizing an approved `design_reference` over legacy sibling pages for layout and styling while keeping PRD requirements authoritative for behavior). The tests it runs are chosen from what the change actually touches, derived from the code rather than a list somebody has to keep up to date, and it falls back to the whole suite whenever the change cannot be narrowed safely.
 - **aet-tdd** — Test-driven development with red-green-refactor loops and vertical tracer bullets.
 - **aet-drive** — Autonomous execution loop that drives every epic and task in the sprint queue to completion. Several epics run in parallel, each into its own branch, and a problem in one epic does not stop the others. Coordinates `aet run` with natural CLI adapter auto-detection, two-tier (`fast` and `frontier`) model routing matched to each task's work class and pipeline stage, automatic high reasoning effort on critical work, zero-hesitation immediate launch, real-time continuous auto-merging under lock, dynamic worker slot replenishment for unblocked dependencies, automatic integration of finished tasks via merge train flushes and `integrate()`, automated culprit ejection on red flushes, and intelligent resolution of integration conflicts. Tasks added to the sprint while a run is live are picked up on the next scheduling pass, and the run never touches the operator's root checkout, so planning and editing continue in parallel. Runs can be stopped cleanly at any point via `aet run stop`, recording sessions as canceled without artificial failure penalties or tripped breakers. Uncommitted changes from failed or stopped sessions are snapshotted to dedicated WIP refs before worktree teardown, ensuring work remains recoverable while next attempts start from clean checkouts. If merge integration encounters a monolithic commit across tasks, it auto-splits using declared task files or issues actionable split instructions instead of deadlocking.
 
@@ -33,18 +33,18 @@ Run plans with isolation, quality gates, and traceability.
 
 Verify code before it ships.
 
-- **aet-review** — Staff-level code review with multi-lens checks (including a UI parity lens for design-system reuse and reference-page alignment), supported by mechanical identity-conflation and boundary-contract lenses at `aet gate submit --stage review`. Lenses evaluate the task's isolated worktree directly and write explicit fail verdicts when tripped rather than exiting silently. Gate failures record distinct failure signatures and bound retry attempts, preventing unbounded loops on rejected gates.
+- **aet-review** — Staff-level code review with multi-lens checks (including a UI parity lens that checks diffs and captures against `### Visual` requirements, design-system reuse, and approved design references), supported by mechanical identity-conflation and boundary-contract lenses at `aet gate submit --stage review`. Lenses evaluate the task's isolated worktree directly and write explicit fail verdicts when tripped rather than exiting silently. Gate failures record distinct failure signatures and bound retry attempts, preventing unbounded loops on rejected gates.
 - **aet-cso** — Diff-focused security audit. Verdicts are submitted via `aet gate submit` with built-in evidence builders.
-- **aet-qa** — Automated QA with tiered validation. Runs the full suite unconditionally, and when it fails, compares the failures against the targeted set implement already ran so a gap in coverage is named rather than guessed at. Verdicts are submitted via `aet gate submit` with built-in pytest, summary, and divergence builders.
-- **aet-verify** — Conditional live verification with visual parity checks and artifact capture. Records local evidence paths (such as viewport screenshots) via `aet gate submit --stage verify --artifact` into the `verify` verdict that the pre-merge gate and `aet ship` read, so a critical task or new frontend route cannot reach trunk without live verification having run.
+- **aet-qa** — Automated QA with tiered validation and structured `visual_status` (`checked` or `not-checked`) reporting. Runs the full suite unconditionally, and when it fails, compares the failures against the targeted set implement already ran so a gap in coverage is named rather than guessed at. Verdicts are submitted via `aet gate submit` with built-in pytest, summary, and divergence builders.
+- **aet-verify** — Conditional live verification with visual parity checks, structured `visual_status` (`checked` or `not-checked`) reporting, and canonical artifact capture. Records local evidence paths (such as viewport screenshots) via `aet gate submit --stage verify --artifact` into the `verify` verdict that the pre-merge gate and `aet ship` read, so a critical task, major UI redesign, or new frontend route carries honest verification status all the way to trunk.
 
 ### Shipping and Release Skills
 
 Land code cleanly and document releases.
 
-- **aet-ship** — Pre-merge validation, PR creation, merge verification, direct integration via a single unified `integrate()` primitive, provider-specific merge-guard harness detection, squash-merge verification fallback, stacked PR split and trunk substitution, and optional branch deletion on close. Resolves a task id against the record across open, gate, close, merge, split, and verify; plan paths are no longer accepted. Which verdict a stage must show is read from the workflow definition rather than kept as a separate list, and a gate's default routing derives from the plan's work class. Pre-merge gates evaluate tree fingerprints to skip redundant validation when fresh verdicts exist, and `aet ship open-epic` reuses fresh merge train batch verdicts to bypass redundant suite runs when opening epic pull requests. When verification evidence is recorded in `verify.json`, `aet ship open` surfaces a Verification Evidence section in the PR body and `aet ship merge` prints the verification summary and artifact paths. The gate, the conflict detection and the commit count all run against the branch being merged rather than against whichever branch the checkout happens to be on.
+- **aet-ship** — Pre-merge validation, PR creation, merge verification, direct integration via a single unified `integrate()` primitive, provider-specific merge-guard harness detection, squash-merge verification fallback, stacked PR split and trunk substitution, and optional branch deletion on close. Resolves a task id against the record across open, gate, close, merge, split, and verify; plan paths are no longer accepted. Which verdict a stage must show is read from the workflow definition rather than kept as a separate list, and a gate's default routing derives from the plan's work class. Pre-merge gates evaluate tree fingerprints to skip redundant validation when fresh verdicts exist, and `aet ship open-epic` reuses fresh merge train batch verdicts to bypass redundant suite runs when opening epic pull requests. When verification evidence or visual status is recorded, `aet ship open` and `aet ship open-epic` surface Verification Evidence and Visual Verification sections in the PR body—including an explicit warning callout when visual fidelity was not checked on a major UI change—and `aet ship merge` prints the verification summary and artifact paths while failing closed if the merge train ejects the task. The gate, the conflict detection and the commit count all run against the branch being merged rather than against whichever branch the checkout happens to be on.
 - **aet-release-prep** — Release preparation: commit analysis, changelog and product-documentation updates, and version bump suggestions. How each release is resolved — where the window starts, which scheme the project versions by, which manifest holds the version, and where the two documents live — is detected from the repository and can be pinned in configuration where detection would be ambiguous. Projects that deploy continuously and carry no version numbers are supported alongside those that tag or bump a manifest, and a release run follows the conventions of the changelog it is writing into rather than imposing its own.
-- **aet-sync-docs** — Sync the PRD to reflect what was actually built.
+- **aet-sync-docs** — Sync the PRD to reflect what was actually built, including visual fidelity and divergence notes for UI plans.
 
 ### Maintenance Skills
 
@@ -91,6 +91,16 @@ Carry context and lessons across runs.
 ---
 
 ## What's New
+
+### What's New in v1.28.0
+
+- **End-to-end design fidelity from planning to pull request** — declare visual impact (`none`, `minor`, `major`), approved design references, and fidelity level (`match` or `direction`) once during planning so every downstream stage knows how closely to follow the intended design while non-UI plans stay fast.
+- **Approved prototypes outrank legacy pages** — when implementing or reviewing a `match`-fidelity redesign, the approved design reference governs layout, typography, color, and spacing while PRD requirements govern behavior, preventing legacy sibling pages from pulling redesigns backward.
+- **Honest visual verification status on every PR** — QA and verification stages record structured `visual_status` (`checked` or `not-checked`), and both single-task and epic PRs display visual evidence—or an explicit warning banner requiring human visual review—before merging to trunk.
+- **Reliable `verify: required` gate carry and drift alerts** — queueing no longer drops `verify` gate declarations on normal or critical plans, and `aet queue sync` flags any queued plan whose gate settings drifted from its plan file with the exact re-ingest command.
+- **Fail-closed merge reporting** — `aet ship merge` now exits non-zero whenever a merge-train flush ejects a task instead of reporting success.
+
+**Upgrading from 1.27.0:** run `aet update`. No configuration changes are required.
 
 ### What's New in v1.27.0
 

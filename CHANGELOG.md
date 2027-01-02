@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.28.0] — 2027-01-02
+
+### Added
+
+- **End-to-end design fidelity contract (`ui_impact`, `design_reference`, `design_fidelity`)** — PRDs and atomic plans now declare flat visual-intent keys (`ui_impact: none | minor | major`, `design_reference`, and `design_fidelity: match | direction`), with `### Visual` `R-n` requirements traced uniformly by `aet plan validate` and validated at intake in `src/aet/plan_parser.py` (rejecting `design_fidelity: match` without a `design_reference` and warning on unrecognized frontmatter keys) (ADR-091).
+- **Structured `visual_status` verdicts (`checked | not-checked`)** — `qa` and `verify` verdicts accept an optional `visual_status` field via `aet gate submit --visual-status <checked|not-checked>`, letting unattended worktrees that cannot boot the app report honest `not-checked` status instead of unmarked passes (ADR-091).
+- **PR visual verification surfacing and warnings in `aet ship`** — `aet ship open` and `aet ship open-epic` emit a `## Visual Verification` section on pull requests and add an explicit `⚠️ Visual Fidelity Not Checked — Human Visual Review Required` callout when any `major` UI task has `visual_status: not-checked` or skipped verification (ADR-091).
+- **Gate-key drift detection in `aet queue sync`** — when an inert (`ready` / `blocked`) task's plan file declares a carried routing gate key (`security_review`, `docs_sync`, `verify`, or `*_reason`) that differs from or is missing from its queued spec, `aet queue sync` reports the drift and prints the exact `aet sprint add <plan_file>` recovery command without mutating queue state (ADR-091).
+
+### Changed
+
+- **Two-axis visual authority and full-pipeline visual checks** — `aet-plan`, `aet-pipeline-plan`, `aet-validate-scope`, `aet-implement`, `aet-qa`, `aet-review`, `aet-verify`, `aet-sync-docs`, and `aet-ship` follow explicit two-axis authority (`design_reference` > `DESIGN.md` > legacy sibling pages for visual layout and styling; PRD feature requirements for functionality), store visual captures under `~/.aet/reports/{slug}/{task-id}/evidence/`, and evaluate visual requirements during PRD second-opinion review (`aet plan review-prd`) (ADR-091).
+
+### Fixed
+
+- **Silent drop of `verify` and `<key>_reason` gate keys at queue intake** — derived `_CARRIED_FM_KEYS` directly from `ROUTING_GATE_KEYS` plus `<key>_reason` companions so `verify: required` on `normal` plans and `verify: skipped` on `critical` plans are preserved end-to-end through queueing and gate routing (ADR-091).
+- **Fail-closed merge-train ejection in `aet ship merge` and parallel validation reliability** — `aet ship merge` now exits non-zero when `train.flush()` ejects the task being merged back to `awaiting_merge`; hardened timing-sensitive orchestrator tests for parallel `PYTEST_WORKERS=4` execution and configured `lint_command` (`make lint-fast`) and `validation_timeout: 1200` in `.agents/aet-config.json`.
+
+**Upgrading from 1.27.0:** run `aet update`. No breaking configuration changes are required; existing plans and verdicts without `ui_impact` or `visual_status` remain valid, and any previously queued inert plans missing `verify` will be flagged by `aet queue sync` with the exact `aet sprint add` re-ingest command.
+
+---
+
 ## [1.27.0] — 2026-12-24
 
 ### Added
